@@ -149,7 +149,7 @@ fun RahYarMapScreen(
         }
     }
 
-    LaunchedEffect(initialLatitude, initialLongitude, initialPlaceName) {
+    LaunchedEffect(initialLatitude, initialLongitude, initialPlaceName, mapReady) {
         val latitude = initialLatitude
         val longitude = initialLongitude
         if (latitude != null && longitude != null && latitude.isFinite() && longitude.isFinite()) {
@@ -157,6 +157,10 @@ fun RahYarMapScreen(
             selectedPointName = initialPlaceName.ifBlank { "مکان ذخیره‌شده" }
             searchText = selectedPointName
             roadRoute = null
+            if (mapReady) {
+                mapView?.controller?.setZoom(15.0)
+                mapView?.controller?.animateTo(GeoPoint(latitude, longitude))
+            }
             status = "مکان ذخیره‌شده از فهرست علاقه‌مندی‌ها روی نقشه نمایش داده شد."
         }
     }

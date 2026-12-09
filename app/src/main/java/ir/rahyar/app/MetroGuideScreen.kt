@@ -31,13 +31,22 @@ private val metroLines = listOf(
     7 to "ورزشگاه تختی|بسیج|آهنگ|چهل‌تن دولاب|هفده شهریور|میدان قیام|مولوی|میدان محمدیه|مهدیه|هلال احمر|بریانک|کمیل|رودکی|شهید نواب صفوی|توحید|مدافعان سلامت|دانشگاه تربیت مدرس|بوستان گفتگو|برج میلاد|میدان صنعت|شهید دادمان|میدان کتاب"
 ).associate { (line, raw) -> line to raw.split("|") }
 
-private val metroGraph: Map<String, List<MetroNode>> by lazy {
-    val graph = mutableMapOf<String, MutableSet<MetroNode>>()
+private val metroGraph: Map<MetroNode, List<MetroNode>> by lazy {
+    val graph = mutableMapOf<MetroNode, MutableSet<MetroNode>>()
     metroLines.forEach { (line, stations) ->
-        stations.forEach { station -> graph.getOrPut(station) { mutableSetOf() }.add(MetroNode(station, line)) }
-        stations.zipWithNext().forEach { (a, b) ->
-            graph.getOrPut(a) { mutableSetOf() }.add(MetroNode(b, line))
-            graph.getOrPut(b) { mutableSetOf() }.add(MetroNode(a, line))
+        val nodes = stations.map { MetroNode(it, line) }
+        nodes.forEach { graph.getOrPut(it) { mutableSetOf() } }
+        nodes.zipWithNext().forEach { (a, b) ->
+            graph.getValue(a).add(b)
+            graph.getValue(b).add(a)
+        }
+    }
+    // انتقال بین خطوط فقط در ایستگاه‌های مشترک انجام می‌شود.
+    graph.keys.groupBy { it.name }.values.forEach { interchangeNodes ->
+        interchangeNodes.forEach { from ->
+            interchangeNodes.filter { it != from }.forEach { to ->
+                graph.getValue(from).add(to)
+            }
         }
     }
     graph.mapValues { it.value.toList() }
@@ -45,20 +54,30 @@ private val metroGraph: Map<String, List<MetroNode>> by lazy {
 
 private fun findMetroRoute(start: String, end: String): List<MetroNode>? {
     if (start == end) return emptyList()
-    val queue = ArrayDeque<List<MetroNode>>()
-    val startNodes = metroGraph[start].orEmpty().filter { it.name == start }
-    if (startNodes.isEmpty()) return null
-    startNodes.forEach { queue.add(listOf(it)) }
-    val visited = mutableSetOf<String>()
+    val starts = metroGraph.keys.filter { it.name == start }
+    if (starts.isEmpty()) return null
+
+    data class Candidate(val cost: Int, val path: List<MetroNode>)
+    val queue = java.util.PriorityQueue<Candidate>(compareBy { it.cost })
+    val best = mutableMapOf<MetroNode, Int>()
+    starts.forEach { node ->
+        queue.add(Candidate(0, listOf(node)))
+        best[node] = 0
+    }
+
     while (queue.isNotEmpty()) {
-        val path = queue.removeFirst()
-        val last = path.last()
-        if (last.name == end) return path.drop(1)
-        val key = "${last.name}:${last.line}"
-        if (!visited.add(key)) continue
-        metroGraph[last.name].orEmpty().forEach { next ->
-            if (path.none { it.name == next.name && it.line == next.line }) {
-                queue.add(path + next)
+        val current = queue.remove()
+        val last = current.path.last()
+        if (current.cost != best[last]) continue
+        if (last.name == end) return current.path.drop(1)
+
+        metroGraph[last].orEmpty().forEach { next ->
+            if (current.path.contains(next)) return@forEach
+            val edgeCost = if (next.name == last.name) 1000 else 1
+            val newCost = current.cost + edgeCost
+            if (newCost < (best[next] ?: Int.MAX_VALUE)) {
+                best[next] = newCost
+                queue.add(Candidate(newCost, current.path + next))
             }
         }
     }
@@ -109,7 +128,7 @@ fun MetroGuideScreen(padding: PaddingValues) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("مسیر پیشنهادی", color = Color(0xFF102A43), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("از $start تا $end", color = Color(0xFF6B8192), fontSize = 12.sp)
-                            Text("${route.size} حرکت بین ایستگاه‌ها  •  ${changes.size} تعویض خط", color = Color(0xFF16A6A1), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("${route.size} مرحله مسیر  •  ${changes.size} تعویض خط", color = Color(0xFF16A6A1), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             OutlinedButton(
                                 onClick = {
                                     if (speechReady) {

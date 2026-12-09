@@ -79,6 +79,7 @@ fun RahYarMapScreen() {
     var selectedCategory by remember { mutableStateOf(nearbyCategories.first()) }
     var nearbyPlaces by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
     var savedPlaces by remember { mutableStateOf(loadSavedPlaces(context)) }
+    var recentPlaces by remember { mutableStateOf(loadRecentPlaces(context)) }
     var isLoadingNearby by remember { mutableStateOf(false) }
 
     val locationPermission = rememberLauncherForActivityResult(
@@ -109,6 +110,12 @@ fun RahYarMapScreen() {
             if (address != null && address.hasLatitude() && address.hasLongitude()) {
                 selectedPoint = GeoPoint(address.latitude, address.longitude)
                 roadRoute = null
+                val historyItem = NearbyPlace(query, "جست‌وجو", GeoPoint(address.latitude, address.longitude))
+                recentPlaces = (listOf(historyItem) + recentPlaces.filterNot {
+                    kotlin.math.abs(it.point.latitude - historyItem.point.latitude) < 0.00001 &&
+                        kotlin.math.abs(it.point.longitude - historyItem.point.longitude) < 0.00001
+                }).take(20)
+                persistRecentPlaces(context, recentPlaces)
                 status = "مکان پیدا شد: ${address.getAddressLine(0) ?: query}"
             } else {
                 status = "مکانی با این نام پیدا نشد. نام دقیق‌تر یا نزدیک‌ترین نشانی را امتحان کن."
@@ -262,6 +269,40 @@ fun RahYarMapScreen() {
                 enabled = !alreadySaved,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
             ) { Text(if (alreadySaved) "★ این مکان ذخیره شده است" else "☆ ذخیره این مکان") }
+        }
+        if (recentPlaces.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("جست‌وجوهای اخیر", style = MaterialTheme.typography.labelLarge)
+                    TextButton(onClick = {
+                        recentPlaces = emptyList()
+                        persistRecentPlaces(context, recentPlaces)
+                        status = "تاریخچه جست‌وجو پاک شد."
+                    }) { Text("پاک‌کردن تاریخچه") }
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    recentPlaces.forEach { place ->
+                        Card(
+                            modifier = Modifier.width(190.dp).clickable {
+                                selectedPoint = place.point
+                                roadRoute = null
+                                status = "«${place.name}» از تاریخچه انتخاب شد."
+                            }
+                        ) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(place.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                Text("انتخاب مقصد از جست‌وجوهای اخیر", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (savedPlaces.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
@@ -439,6 +480,46 @@ private fun persistSavedPlaces(context: android.content.Context, places: List<Ne
     }
     context.getSharedPreferences(SAVED_PLACES_PREFS, android.content.Context.MODE_PRIVATE)
         .edit().putString(SAVED_PLACES_KEY, array.toString()).apply()
+}
+
+private const val RECENT_PLACES_KEY = "recent_items"
+
+private fun loadRecentPlaces(context: android.content.Context): List<NearbyPlace> =
+    loadPlaceList(context, RECENT_PLACES_KEY)
+
+private fun persistRecentPlaces(context: android.content.Context, places: List<NearbyPlace>) =
+    persistPlaceList(context, RECENT_PLACES_KEY, places.take(20))
+
+private fun loadPlaceList(context: android.content.Context, key: String): List<NearbyPlace> {
+    return try {
+        val raw = context.getSharedPreferences(SAVED_PLACES_PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(key, "[]") ?: "[]"
+        val array = JSONArray(raw)
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val lat = item.optDouble("lat", Double.NaN)
+                val lon = item.optDouble("lon", Double.NaN)
+                if (lat.isFinite() && lon.isFinite()) add(
+                    NearbyPlace(item.optString("name", "مکان"), item.optString("category", "مکان"), GeoPoint(lat, lon))
+                )
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+}
+
+private fun persistPlaceList(context: android.content.Context, key: String, places: List<NearbyPlace>) {
+    val array = JSONArray()
+    places.forEach { place ->
+        array.put(JSONObject().apply {
+            put("name", place.name)
+            put("category", place.category)
+            put("lat", place.point.latitude)
+            put("lon", place.point.longitude)
+        })
+    }
+    context.getSharedPreferences(SAVED_PLACES_PREFS, android.content.Context.MODE_PRIVATE)
+        .edit().putString(key, array.toString()).apply()
 }
 
 private fun fetchNearbyPlaces(latitude: Double, longitude: Double, category: PlaceCategory): List<NearbyPlace> {

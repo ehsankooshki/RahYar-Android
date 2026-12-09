@@ -74,7 +74,13 @@ private val nearbyCategories = listOf(
 )
 
 @Composable
-fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "همه") {
+fun RahYarMapScreen(
+    initialSearch: String = "",
+    initialCategory: String = "همه",
+    initialLatitude: Double? = null,
+    initialLongitude: Double? = null,
+    initialPlaceName: String = ""
+) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var selectedPoint by remember { mutableStateOf<GeoPoint?>(null) }
@@ -140,6 +146,18 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
         if (initialSearch.isNotBlank()) {
             searchText = initialSearch
             submittedSearch = initialSearch
+        }
+    }
+
+    LaunchedEffect(initialLatitude, initialLongitude, initialPlaceName) {
+        val latitude = initialLatitude
+        val longitude = initialLongitude
+        if (latitude != null && longitude != null && latitude.isFinite() && longitude.isFinite()) {
+            selectedPoint = GeoPoint(latitude, longitude)
+            selectedPointName = initialPlaceName.ifBlank { "مکان ذخیره‌شده" }
+            searchText = selectedPointName
+            roadRoute = null
+            status = "مکان ذخیره‌شده از فهرست علاقه‌مندی‌ها روی نقشه نمایش داده شد."
         }
     }
 

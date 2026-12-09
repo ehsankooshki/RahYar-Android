@@ -1,0 +1,165 @@
+package ir.rahyar.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private data class MetroNode(val name: String, val line: Int)
+private data class MetroLeg(val station: String, val line: Int)
+
+private val metroLines = listOf(
+    1 to "تجریش|قیطریه|شهید صدر|قلهک|دکتر شریعتی|میرداماد|شهید حقانی|شهید همت|مصلی امام خمینی|شهید بهشتی|شهید مفتح|هفت تیر|طالقانی|دروازه دولت|سعدی|امام خمینی|پانزده خرداد|خیام|میدان محمدیه|شوش|پایانه جنوب|شهید بخارایی|علی‌آباد|جوانمرد قصاب|شهرری|پالایشگاه|شاهد باقرشهر|حرم مطهر|کهریزک",
+    2 to "صادقیه|طرشت|دانشگاه شریف|شادمان|شهید نواب صفوی|میدان حر|دانشگاه امام علی|حسن‌آباد|امام خمینی|ملت|بهارستان|دروازه شمیران|امام حسین|شهید مدنی|سبلان|فدک|جانبازان|سرسبز|علم و صنعت|شهید باقری|تهرانپارس|فرهنگسرا",
+    3 to "قائم|شهید محلاتی|اقدسیه|نوبنیاد|حسین‌آباد|میدان هروی|شهید زین‌الدین|خواجه عبدالله انصاری|شهید صیاد شیرازی|شهید قدوسی|سهروردی|شهید بهشتی|میرزای شیرازی|میدان جهاد|میدان حضرت ولیعصر|تئاتر شهر|منیریه|مهدیه|راه‌آهن|جوادیه|زمزم|شهرک شریعتی|عبدل‌آباد|نعمت‌آباد|آزادگان",
+    4 to "شهید کلاهدوز|نیروی هوایی|نبرد|پیروزی|ابن‌سینا|میدان شهدا|دروازه شمیران|دروازه دولت|فردوسی|تئاتر شهر|میدان انقلاب|توحید|شادمان|دکتر حبیب‌الله|استاد معین|میدان آزادی|بیمه|شهرک اکباتان|ارم سبز|علامه جعفری",
+    5 to "صادقیه|ارم سبز|ورزشگاه آزادی|چیتگر|ایران‌خودرو|وردآورد|گرمدره|اتمسفر|کرج|محمدشهر|گلشهر|شهید سپهبد سلیمانی",
+    6 to "شهدای دولت‌آباد|کیان‌شهر|بعثت|شهید رضایی|میدان خراسان|امیرکبیر|میدان شهدا|امام حسین|سرباز وطن|بهار شیراز|هفت تیر|مریم مقدس|میدان حضرت ولیعصر|بوستان لاله|کارگر|دانشگاه تربیت مدرس|شهرک آزمایش|مرزداران|یادگار امام|اشرفی اصفهانی|شهید ستاری|آیت‌الله کاشانی|شهر زیبا|شهران|شهدای کن|کوهسار",
+    7 to "ورزشگاه تختی|بسیج|آهنگ|چهل‌تن دولاب|هفده شهریور|میدان قیام|مولوی|میدان محمدیه|مهدیه|هلال احمر|بریانک|کمیل|رودکی|شهید نواب صفوی|توحید|مدافعان سلامت|دانشگاه تربیت مدرس|بوستان گفتگو|برج میلاد|میدان صنعت|شهید دادمان|میدان کتاب"
+).associate { (line, raw) -> line to raw.split("|") }
+
+private val metroGraph: Map<String, List<MetroNode>> by lazy {
+    val graph = mutableMapOf<String, MutableSet<MetroNode>>()
+    metroLines.forEach { (line, stations) ->
+        stations.forEach { station -> graph.getOrPut(station) { mutableSetOf() }.add(MetroNode(station, line)) }
+        stations.zipWithNext().forEach { (a, b) ->
+            graph.getOrPut(a) { mutableSetOf() }.add(MetroNode(b, line))
+            graph.getOrPut(b) { mutableSetOf() }.add(MetroNode(a, line))
+        }
+    }
+    graph.mapValues { it.value.toList() }
+}
+
+private fun findMetroRoute(start: String, end: String): List<MetroNode>? {
+    if (start == end) return emptyList()
+    val queue = ArrayDeque<List<MetroNode>>()
+    queue.add(listOf(MetroNode(start, 0)))
+    val visited = mutableSetOf<String>()
+    while (queue.isNotEmpty()) {
+        val path = queue.removeFirst()
+        val last = path.last()
+        if (last.name == end) return path.drop(1)
+        val key = "${last.name}:${last.line}"
+        if (!visited.add(key)) continue
+        metroGraph[last.name].orEmpty().forEach { next ->
+            if (next.name == start || path.none { it.name == next.name && it.line == next.line }) {
+                queue.add(path + next)
+            }
+        }
+    }
+    return null
+}
+
+@Composable
+fun MetroGuideScreen(padding: PaddingValues) {
+    var start by remember { mutableStateOf("تجریش") }
+    var end by remember { mutableStateOf("میدان انقلاب") }
+    var result by remember { mutableStateOf<List<MetroNode>?>(null) }
+    var searched by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("راهنمای مترو تهران", color = Color(0xFF102A43), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text("مبدأ و مقصد را انتخاب کن تا مسیر و ایستگاه‌های تعویض خط نمایش داده شود.", color = Color(0xFF6B8192), fontSize = 12.sp, lineHeight = 20.sp)
+        MetroStationPicker("ایستگاه مبدأ", start, { start = it; searched = false })
+        MetroStationPicker("ایستگاه مقصد", end, { end = it; searched = false })
+        Button(
+            onClick = { result = findMetroRoute(start, end); searched = true },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(15.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A6A1))
+        ) { Text("محاسبه مسیر مترو", fontWeight = FontWeight.Bold) }
+
+        if (searched) {
+            when {
+                start == end -> InfoCard("مبدأ و مقصد یکسان هستند؛ دو ایستگاه متفاوت انتخاب کن.")
+                result == null -> InfoCard("برای این دو ایستگاه در داده فعلی مسیر پیدا نشد.")
+                result!!.isEmpty() -> InfoCard("در همان ایستگاه هستی.")
+                else -> {
+                    val route = result!!
+                    val changes = route.zipWithNext().filter { it.first.line != it.second.line }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("مسیر پیشنهادی", color = Color(0xFF102A43), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("از $start تا $end", color = Color(0xFF6B8192), fontSize = 12.sp)
+                            Text("${route.size} حرکت بین ایستگاه‌ها  •  ${changes.size} تعویض خط", color = Color(0xFF16A6A1), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            HorizontalDivider()
+                            route.forEachIndexed { index, step ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(Modifier.size(34.dp).background(lineColor(step.line), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                                        Text(step.line.toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(step.name, color = Color(0xFF243B53), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("خط ${step.line}", color = Color(0xFF6B8192), fontSize = 11.sp)
+                                    }
+                                    if (index > 0 && route[index - 1].line != step.line) {
+                                        Text("تعویض خط", color = Color(0xFFB7791F), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        InfoCard("این راهنما فعلاً بر پایه ترتیب ایستگاه‌های ثبت‌شده و اتصال‌های خطوط کار می‌کند؛ زمان حرکت قطار، اختلال، تعطیلی ایستگاه و وضعیت لحظه‌ای را نشان نمی‌دهد. پیش از سفر، نقشه و اطلاعیه‌های رسمی مترو را بررسی کن.")
+        Text("داده ایستگاه‌ها نسخه اولیه است و ممکن است نام‌گذاری یا ترتیب برخی ایستگاه‌ها نیازمند بازبینی اپراتور باشد.", color = Color(0xFF6B8192), fontSize = 10.sp, lineHeight = 17.sp)
+    }
+}
+
+@Composable
+private fun MetroStationPicker(label: String, selected: String, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var query by remember(selected) { mutableStateOf(selected) }
+    val allStations = remember { metroLines.values.flatten().distinct().sorted() }
+    val filtered = allStations.filter { it.contains(query.trim(), ignoreCase = true) }.take(12)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = Color(0xFF243B53), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Box {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it; expanded = true },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                placeholder = { Text("نام ایستگاه را جست‌وجو کن") },
+                trailingIcon = { TextButton(onClick = { expanded = !expanded }) { Text("⌄") } }
+            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 280.dp)) {
+                filtered.forEach { station ->
+                    DropdownMenuItem(text = { Text(station) }, onClick = { onSelect(station); query = station; expanded = false })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoCard(message: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+        Text(message, Modifier.fillMaxWidth().padding(15.dp), color = Color(0xFF6B8192), fontSize = 12.sp, lineHeight = 20.sp)
+    }
+}
+
+private fun lineColor(line: Int): Color = when (line) {
+    1 -> Color(0xFFD94343)
+    2 -> Color(0xFF244D9B)
+    3 -> Color(0xFF43A9D6)
+    4 -> Color(0xFFF0C52E)
+    5 -> Color(0xFF39A66B)
+    6 -> Color(0xFFE56CA7)
+    else -> Color(0xFF8456B3)
+}

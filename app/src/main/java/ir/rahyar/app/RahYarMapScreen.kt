@@ -78,6 +78,7 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var selectedPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    var selectedPointName by remember { mutableStateOf("") }
     var originPoint by remember { mutableStateOf<GeoPoint?>(null) }
     var currentPoint by remember { mutableStateOf<GeoPoint?>(null) }
     var roadRoute by remember { mutableStateOf<RoadRoute?>(null) }
@@ -154,6 +155,7 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
             val address = result?.firstOrNull()
             if (address != null && address.hasLatitude() && address.hasLongitude()) {
                 selectedPoint = GeoPoint(address.latitude, address.longitude)
+                selectedPointName = query
                 roadRoute = null
                 val historyItem = NearbyPlace(query, "جست‌وجو", GeoPoint(address.latitude, address.longitude))
                 recentPlaces = (listOf(historyItem) + recentPlaces.filterNot {
@@ -402,7 +404,7 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
             }
             OutlinedButton(
                 onClick = {
-                    val place = NearbyPlace(searchText.trim().ifBlank { "مکان ذخیره‌شده" }, "مکان دلخواه", point)
+                    val place = NearbyPlace(selectedPointName.ifBlank { searchText.trim() }.ifBlank { "نقطه انتخاب‌شده روی نقشه" }, "مکان دلخواه", point)
                     if (!alreadySaved) {
                         savedPlaces = (savedPlaces + place).takeLast(100)
                         persistSavedPlaces(context, savedPlaces)
@@ -434,6 +436,7 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
                         Card(
                             modifier = Modifier.width(190.dp).clickable {
                                 selectedPoint = place.point
+                                selectedPointName = place.name
                                 roadRoute = null
                                 status = "«${place.name}» از تاریخچه انتخاب شد."
                             }
@@ -463,6 +466,7 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = {
                                         selectedPoint = place.point
+                                        selectedPointName = place.name
                                         roadRoute = null
                                         status = "«${place.name}» به‌عنوان مقصد انتخاب شد."
                                     }) { Text("انتخاب") }
@@ -493,6 +497,7 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
                         Card(
                             modifier = Modifier.width(190.dp).clickable {
                                 selectedPoint = place.point
+                                selectedPointName = place.name
                                 roadRoute = null
                                 status = "«${place.name}» به‌عنوان مقصد انتخاب شد."
                                 mapView?.controller?.animateTo(place.point)
@@ -523,6 +528,7 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
                         override fun longPressHelper(p: GeoPoint?): Boolean {
                             if (p != null) {
                                 selectedPoint = p
+                                selectedPointName = "نقطه انتخاب‌شده روی نقشه"
                                 roadRoute = null
                                 status = "نقطه مقصد روی نقشه انتخاب شد."
                             }
@@ -576,7 +582,7 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
             Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text("مختصات نقطه انتخاب‌شده: %.5f, %.5f".format(point.latitude, point.longitude))
-                    Text("این نقطه فعلاً به‌عنوان مقصد انتخاب شده است؛ مسیریابی واقعی در مرحله بعد متصل می‌شود.",
+                    Text("برای محاسبه مسیر جاده‌ای، ابتدا مبدأ را مشخص کن و سپس دکمه «محاسبه مسیر» را بزن.",
                         style = MaterialTheme.typography.bodySmall)
                 }
             }

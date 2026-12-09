@@ -208,15 +208,18 @@ fun RahYarMapScreen() {
 }
 
 private fun fetchNearbyPlaces(latitude: Double, longitude: Double, category: PlaceCategory): List<NearbyPlace> {
-    val filter = if (category.filter.isBlank()) {
-        """["amenity"~"cafe|restaurant|pharmacy"]"""
-    } else category.filter
+    val filters = if (category.filter.isBlank()) {
+        listOf(
+            """["amenity"~"cafe|restaurant|pharmacy"]""",
+            """["tourism"~"museum|attraction|gallery"]""",
+            """["public_transport"~"station|stop_position"]"""
+        )
+    } else listOf(category.filter)
+    val selectors = filters.joinToString("\\n") { "nwr(around:1200,$latitude,$longitude)$it;" }
     val query = """
         [out:json][timeout:20];
         (
-          nwr(around:1200,$latitude,$longitude)$filter;
-          nwr(around:1200,$latitude,$longitude)["tourism"~"museum|attraction|gallery"];
-          nwr(around:1200,$latitude,$longitude)["public_transport"~"station|stop_position"];
+          $selectors
         );
         out center tags 60;
     """.trimIndent()

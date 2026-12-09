@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import org.json.JSONArray
 import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -77,6 +78,7 @@ fun RahYarMapScreen() {
     var mapReady by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf(nearbyCategories.first()) }
     var nearbyPlaces by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
+    var savedPlaces by remember { mutableStateOf(loadSavedPlaces(context)) }
     var isLoadingNearby by remember { mutableStateOf(false) }
 
     val locationPermission = rememberLauncherForActivityResult(
@@ -243,6 +245,55 @@ fun RahYarMapScreen() {
         }
         Text(status, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        selectedPoint?.let { point ->
+            val alreadySaved = savedPlaces.any {
+                kotlin.math.abs(it.point.latitude - point.latitude) < 0.00001 &&
+                    kotlin.math.abs(it.point.longitude - point.longitude) < 0.00001
+            }
+            OutlinedButton(
+                onClick = {
+                    val place = NearbyPlace(searchText.trim().ifBlank { "مکان ذخیره‌شده" }, "مکان دلخواه", point)
+                    if (!alreadySaved) {
+                        savedPlaces = (savedPlaces + place).takeLast(100)
+                        persistSavedPlaces(context, savedPlaces)
+                        status = "مکان در فهرست ذخیره‌شده‌ها ثبت شد."
+                    }
+                },
+                enabled = !alreadySaved,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            ) { Text(if (alreadySaved) "★ این مکان ذخیره شده است" else "☆ ذخیره این مکان") }
+        }
+        if (savedPlaces.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                Text("مکان‌های ذخیره‌شده", style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    savedPlaces.forEachIndexed { index, place ->
+                        Card(modifier = Modifier.width(190.dp)) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(place.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                Text(place.category, style = MaterialTheme.typography.bodySmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = {
+                                        selectedPoint = place.point
+                                        roadRoute = null
+                                        status = "«${place.name}» به‌عنوان مقصد انتخاب شد."
+                                    }) { Text("انتخاب") }
+                                    TextButton(onClick = {
+                                        savedPlaces = savedPlaces.toMutableList().also { it.removeAt(index) }
+                                        persistSavedPlaces(context, savedPlaces)
+                                        status = "مکان از فهرست ذخیره‌شده‌ها حذف شد."
+                                    }) { Text("حذف") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (nearbyPlaces.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
                 Text(
@@ -347,6 +398,47 @@ fun RahYarMapScreen() {
             }
         }
     }
+}
+
+private const val SAVED_PLACES_PREFS = "rahyar_saved_places"
+private const val SAVED_PLACES_KEY = "items"
+
+private fun loadSavedPlaces(context: android.content.Context): List<NearbyPlace> {
+    return try {
+        val raw = context.getSharedPreferences(SAVED_PLACES_PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(SAVED_PLACES_KEY, "[]") ?: "[]"
+        val array = JSONArray(raw)
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val lat = item.optDouble("lat", Double.NaN)
+                val lon = item.optDouble("lon", Double.NaN)
+                if (lat.isFinite() && lon.isFinite()) {
+                    add(NearbyPlace(
+                        item.optString("name", "مکان ذخیره‌شده"),
+                        item.optString("category", "مکان دلخواه"),
+                        GeoPoint(lat, lon)
+                    ))
+                }
+            }
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private fun persistSavedPlaces(context: android.content.Context, places: List<NearbyPlace>) {
+    val array = JSONArray()
+    places.forEach { place ->
+        array.put(JSONObject().apply {
+            put("name", place.name)
+            put("category", place.category)
+            put("lat", place.point.latitude)
+            put("lon", place.point.longitude)
+        })
+    }
+    context.getSharedPreferences(SAVED_PLACES_PREFS, android.content.Context.MODE_PRIVATE)
+        .edit().putString(SAVED_PLACES_KEY, array.toString()).apply()
 }
 
 private fun fetchNearbyPlaces(latitude: Double, longitude: Double, category: PlaceCategory): List<NearbyPlace> {

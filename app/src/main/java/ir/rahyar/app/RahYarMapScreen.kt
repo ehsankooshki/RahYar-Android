@@ -912,10 +912,10 @@ private fun requestCurrentLocation(context: android.content.Context, onResult: (
         manager.requestLocationUpdates(provider, 0L, 0f, locationListener, Looper.getMainLooper())
 
         // Do not leave GPS/network listeners running indefinitely.
-        mainHandler.postDelayed({ finish(cachedLocation) }, 15_000L)
+        mainHandler.postDelayed({ finish(null) }, 15_000L)
     } catch (_: SecurityException) {
         finish(null)
     } catch (_: Exception) {
-        finish(cachedLocation)
+        finish(null)
     }
 }

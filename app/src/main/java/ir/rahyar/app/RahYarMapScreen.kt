@@ -9,6 +9,7 @@ import android.location.Location
 import android.os.Looper
 import android.os.Handler
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import org.osmdroid.views.overlay.Polyline
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 
 private data class NearbyPlace(
     val name: String,
@@ -91,6 +93,29 @@ fun RahYarMapScreen() {
     var recentPlaces by remember { mutableStateOf(loadRecentPlaces(context)) }
     var routeHistory by remember { mutableStateOf(loadRouteHistory(context)) }
     var isLoadingNearby by remember { mutableStateOf(false) }
+    var speechAvailable by remember { mutableStateOf(false) }
+    var speechMessage by remember { mutableStateOf("در حال آماده‌سازی صدای فارسی…") }
+    val speakerRef = remember { mutableStateOf<TextToSpeech?>(null) }
+    val routeSpeaker = remember(context) {
+        TextToSpeech(context) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val languageResult = speakerRef.value?.setLanguage(Locale("fa", "IR")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                speechAvailable = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                    languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+                speechMessage = if (speechAvailable) "صدای فارسی آماده است." else "صدای فارسی روی موتور گفتار این دستگاه پشتیبانی نمی‌شود."
+            } else {
+                speechAvailable = false
+                speechMessage = "موتور گفتار دستگاه آماده نیست."
+            }
+        }
+    }
+    speakerRef.value = routeSpeaker
+    DisposableEffect(routeSpeaker) {
+        onDispose {
+            routeSpeaker.stop()
+            routeSpeaker.shutdown()
+        }
+    }
 
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -287,6 +312,28 @@ fun RahYarMapScreen() {
                         }
                         if (route.steps.size > 8) Text("ادامه مسیر شامل ${route.steps.size - 8} مرحله دیگر است.", style = MaterialTheme.typography.labelSmall)
                     }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val spokenSteps = route.steps.mapIndexed { index, step ->
+                                    val road = if (step.roadName.isBlank()) "" else "، در خیابان ${step.roadName}"
+                                    "${index + 1}. ${step.instruction}$road"
+                                }.joinToString("؛ ")
+                                val speechText = if (spokenSteps.isBlank()) "راهنمای صوتی برای این مسیر موجود نیست." else "راهنمای مسیر راه‌یار. $spokenSteps. به مقصد می‌رسی."
+                                routeSpeaker.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, "rahyar-route-guide")
+                                speechMessage = "در حال پخش دستورهای مسیر؛ این پخش دستی است و راهنمای زنده هنگام حرکت نیست."
+                            },
+                            enabled = speechAvailable && route.steps.isNotEmpty(),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("▶ پخش راهنمای صوتی") }
+                        OutlinedButton(
+                            onClick = {
+                                routeSpeaker.stop()
+                                speechMessage = "پخش راهنمای صوتی متوقف شد."
+                            }
+                        ) { Text("توقف") }
+                    }
+                    Text(speechMessage, style = MaterialTheme.typography.bodySmall)
                     Text("برآورد OSRM؛ ترافیک لحظه‌ای و حمل‌ونقل عمومی را شامل نمی‌شود.", style = MaterialTheme.typography.bodySmall)
                 }
             }

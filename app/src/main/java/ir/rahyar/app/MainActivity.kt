@@ -50,7 +50,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun RahYarApp() {
     var destination by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf("همسفر") }
     var tab by remember { mutableIntStateOf(0) }
     var mapCategory by remember { mutableStateOf("همه") }
     var selectedSavedPlace by remember { mutableStateOf<SavedPlaceEntry?>(null) }
@@ -71,8 +70,8 @@ private fun RahYarApp() {
                     tonalElevation = 8.dp,
                     windowInsets = NavigationBarDefaults.windowInsets
                 ) {
-                    val labels = listOf("خانه", "نقشه", "مترو", "علاقه‌مندی", "رزروها", "حساب من")
-                    val icons = listOf("⌂", "⌖", "🚇", "♡", "▣", "●")
+                    val labels = listOf("خانه", "نقشه", "مترو", "علاقه‌مندی")
+                    val icons = listOf("⌂", "⌖", "🚇", "♡")
                     labels.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index,
@@ -106,8 +105,6 @@ private fun RahYarApp() {
                     padding = padding,
                     destination = destination,
                     onDestinationChange = { destination = it },
-                    mode = mode,
-                    onModeChange = { mode = it },
                     onFindRoute = { selectedSavedPlace = null; mapCategory = "همه"; tab = 1 },
                     onDiscoverNearby = { selectedSavedPlace = null; mapCategory = "همه"; discoverNearbyOnMap = true; tab = 1 },
                     onOpenAttractions = { selectedSavedPlace = null; mapCategory = "موزه و جاذبه"; tab = 1 },
@@ -128,8 +125,11 @@ private fun RahYarApp() {
                     destination = ""
                     tab = 1
                 })
-                4 -> SimplePage(padding, "رزروهای من", "رزرو میز، بلیت جاذبه‌ها و رویدادها پس از اتصال امن به ارائه‌دهندگان نمایش داده می‌شود.", "▣")
-                else -> SimplePage(padding, "حساب کاربری", "مدیریت حریم خصوصی، اعلان‌ها، دسترسی مکان و تنظیمات برنامه.", "●")
+                else -> SavedPlacesPage(padding, onOpenPlace = { place ->
+                    selectedSavedPlace = place
+                    destination = ""
+                    tab = 1
+                })
             }
         }
     }
@@ -140,8 +140,6 @@ private fun HomeDashboard(
     padding: PaddingValues,
     destination: String,
     onDestinationChange: (String) -> Unit,
-    mode: String,
-    onModeChange: (String) -> Unit,
     onFindRoute: () -> Unit,
     onDiscoverNearby: () -> Unit,
     onOpenAttractions: () -> Unit,
@@ -176,18 +174,6 @@ private fun HomeDashboard(
             }
             Text("هر مسیر، یک تجربه تازه", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text("از رفت‌وآمد روزانه تا کشف شهرهای تازه، قدم‌به‌قدم همراهت هستیم.", color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp, lineHeight = 21.sp)
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.12f)).padding(4.dp)) {
-                listOf("همسفر", "گردشگر").forEach { item ->
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                            .background(if (mode == item) Color.White else Color.Transparent)
-                            .clickable { onModeChange(item) }.padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(item, color = if (mode == item) Navy else Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                }
-            }
         }
 
         // Route planner
@@ -247,27 +233,20 @@ private fun HomeDashboard(
             QuickTile("راهنمای سفر", "✦", "دیدنی‌های شهر", Modifier.weight(1f), onOpenAttractions)
         }
 
-        Text("روش‌های جابه‌جایی", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        val transport = listOf(
-            "🚇" to "مترو", "🚌" to "اتوبوس", "🚍" to "BRT",
-            "🚕" to "تاکسی", "🚶" to "پیاده", "🚲" to "دوچرخه"
-        )
-        transport.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { (icon, title) ->
-                    Surface(
-                        Modifier.weight(1f).then(if (title == "مترو") Modifier.clickable(onClick = onOpenMetro) else Modifier),
-                        color = Color.White,
-                        shape = RoundedCornerShape(17.dp),
-                        shadowElevation = 1.dp
-                    ) {
-                        Column(Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(icon, fontSize = 27.sp)
-                            Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            if (title != "مترو") Text("به‌زودی", color = Muted, fontSize = 9.sp)
-                        }
-                    }
+        Text("مسیر‌یابی مترو", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Surface(
+            Modifier.fillMaxWidth().clickable(onClick = onOpenMetro),
+            color = Color.White,
+            shape = RoundedCornerShape(17.dp),
+            shadowElevation = 1.dp
+        ) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("🚇", fontSize = 30.sp)
+                Column(Modifier.weight(1f)) {
+                    Text("راهنمای مترو تهران", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("محاسبه مسیر، تعویض خط و راهنمای صوتی", color = Muted, fontSize = 11.sp)
                 }
+                Text("←", color = Teal, fontSize = 22.sp)
             }
         }
 

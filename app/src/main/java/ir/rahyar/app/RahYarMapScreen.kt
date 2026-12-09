@@ -74,7 +74,7 @@ private val nearbyCategories = listOf(
 )
 
 @Composable
-fun RahYarMapScreen() {
+fun RahYarMapScreen(initialSearch: String = "") {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var selectedPoint by remember { mutableStateOf<GeoPoint?>(null) }
@@ -130,6 +130,13 @@ fun RahYarMapScreen() {
                 } else status = "موقعیت فعلی دریافت نشد؛ GPS یا خدمات مکان‌یابی را بررسی کن."
             }
         } else status = "برای دریافت موقعیت، باید اجازه مکان را بدهی."
+    }
+
+    LaunchedEffect(initialSearch) {
+        if (initialSearch.isNotBlank()) {
+            searchText = initialSearch
+            submittedSearch = initialSearch
+        }
     }
 
     LaunchedEffect(submittedSearch) {

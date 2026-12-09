@@ -54,6 +54,7 @@ private fun RahYarApp() {
     var tab by remember { mutableIntStateOf(0) }
     var mapCategory by remember { mutableStateOf("همه") }
     var selectedSavedPlace by remember { mutableStateOf<SavedPlaceEntry?>(null) }
+    var discoverNearbyOnMap by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(listOf<String>()) }
 
     MaterialTheme(
@@ -108,7 +109,7 @@ private fun RahYarApp() {
                     mode = mode,
                     onModeChange = { mode = it },
                     onFindRoute = { selectedSavedPlace = null; mapCategory = "همه"; tab = 1 },
-                    onDiscoverNearby = { selectedSavedPlace = null; mapCategory = "همه"; tab = 1 },
+                    onDiscoverNearby = { selectedSavedPlace = null; mapCategory = "همه"; discoverNearbyOnMap = true; tab = 1 },
                     onOpenAttractions = { selectedSavedPlace = null; mapCategory = "موزه و جاذبه"; tab = 1 },
                     onOpenMetro = { tab = 2 }
                 )
@@ -117,7 +118,9 @@ private fun RahYarApp() {
                     initialCategory = mapCategory,
                     initialLatitude = selectedSavedPlace?.latitude,
                     initialLongitude = selectedSavedPlace?.longitude,
-                    initialPlaceName = selectedSavedPlace?.name.orEmpty()
+                    initialPlaceName = selectedSavedPlace?.name.orEmpty(),
+                    initialDiscoverNearby = discoverNearbyOnMap,
+                    onDiscoverNearbyHandled = { discoverNearbyOnMap = false }
                 )
                 2 -> MetroGuideScreen(padding)
                 3 -> SavedPlacesPage(padding, onOpenPlace = { place ->

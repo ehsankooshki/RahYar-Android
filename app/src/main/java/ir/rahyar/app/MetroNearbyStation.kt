@@ -1,0 +1,173 @@
+package ir.rahyar.app
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URLEncoder
+import java.net.URL
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.*
+
+private data class NearbyMetroStation(val name: String, val distanceMeters: Int)
+
+@Composable
+fun MetroNearbyStationFinder() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("برای یافتن نزدیک‌ترین ایستگاه، موقعیت مکانی فقط هنگام استفاده از این قابلیت دریافت می‌شود.") }
+    var station by remember { mutableStateOf<NearbyMetroStation?>(null) }
+    var loading by remember { mutableStateOf(false) }
+
+    fun searchNearby(location: Location) {
+        loading = true
+        status = "در حال بررسی ایستگاه‌های مترو در شعاع ۳ کیلومتری…"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { findNearestMetroStation(location.latitude, location.longitude) }.getOrNull()
+            }
+            loading = false
+            station = result
+            status = if (result == null) "ایستگاه مترویی در داده‌های نقشه در نزدیکی شما پیدا نشد؛ ممکن است داده نقشه کامل نباشد." else "نزدیک‌ترین ایستگاه ثبت‌شده در نقشه:"
+        }
+    }
+
+    fun requestCurrentLocation() {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val permissionGranted =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!permissionGranted) return
+        try {
+            val providers = manager.getProviders(true).filter { it == LocationManager.GPS_PROVIDER || it == LocationManager.NETWORK_PROVIDER }
+            val cached = providers.mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
+                .filter { System.currentTimeMillis() - it.time < 120_000L }.maxByOrNull { it.time }
+            if (cached != null) {
+                searchNearby(cached)
+                return
+            }
+            if (providers.isEmpty()) {
+                status = "موقعیت‌یاب گوشی خاموش است. GPS یا Location را روشن کن."
+                return
+            }
+            loading = true
+            status = "در حال دریافت موقعیت فعلی گوشی…"
+            val completed = AtomicBoolean(false)
+            lateinit var listener: LocationListener
+            val handler = Handler(Looper.getMainLooper())
+            fun finishWith(location: Location?) {
+                if (!completed.compareAndSet(false, true)) return
+                runCatching { manager.removeUpdates(listener) }
+                handler.removeCallbacksAndMessages(null)
+                if (location != null) searchNearby(location)
+                else {
+                    loading = false
+                    status = "دریافت موقعیت ممکن نشد. دسترسی مکان و روشن‌بودن GPS را بررسی کن."
+                }
+            }
+            listener = LocationListener { location -> finishWith(location) }
+            providers.forEach { provider -> runCatching { manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper()) } }
+            handler.postDelayed({ finishWith(null) }, 15_000L)
+        } catch (_: SecurityException) {
+            loading = false
+            status = "دسترسی موقعیت مکانی داده نشده است."
+        } catch (_: Exception) {
+            loading = false
+            status = "خطا در دریافت موقعیت مکانی."
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true) requestCurrentLocation()
+        else status = "بدون اجازه موقعیت مکانی، امکان یافتن ایستگاه نزدیک وجود ندارد."
+    }
+
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("ایستگاه متروی نزدیک من", color = Color(0xFF102A43), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(status, color = Color(0xFF6B8192), fontSize = 12.sp, lineHeight = 19.sp)
+            station?.let { found ->
+                Text(found.name, color = Color(0xFF16A6A1), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text(if (found.distanceMeters < 1000) "حدود ${found.distanceMeters} متر فاصله مستقیم" else "حدود %.1f کیلومتر فاصله مستقیم".format(Locale.US, found.distanceMeters / 1000.0), color = Color(0xFF243B53), fontSize = 13.sp)
+            }
+            Button(
+                onClick = {
+                    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    if (fine || coarse) requestCurrentLocation()
+                    else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                },
+                enabled = !loading, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A6A1))
+            ) { Text(if (loading) "در حال بررسی…" else "یافتن نزدیک‌ترین ایستگاه") }
+            Text("منبع مکان ایستگاه‌ها: داده‌های مشارکتی OpenStreetMap؛ ممکن است کامل یا کاملاً به‌روز نباشد. موقعیت فقط در زمان درخواست و در پیش‌زمینه استفاده می‌شود.", color = Color(0xFF6B8192), fontSize = 10.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
+private fun findNearestMetroStation(latitude: Double, longitude: Double): NearbyMetroStation? {
+    val query = """
+        [out:json][timeout:12];
+        (
+          nwr(around:3000,$latitude,$longitude)["railway"="station"]["station"="subway"];
+          nwr(around:3000,$latitude,$longitude)["railway"="station"]["subway"="yes"];
+        );
+        out center tags;
+    """.trimIndent()
+    val encoded = URLEncoder.encode(query, "UTF-8")
+    val connection = (URL("https://overpass-api.de/api/interpreter?data=$encoded").openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 10_000
+        readTimeout = 15_000
+        setRequestProperty("User-Agent", "RahYarAndroid/0.1 (metro nearby station lookup)")
+    }
+    try {
+        if (connection.responseCode !in 200..299) return null
+        val body = connection.inputStream.bufferedReader().use { it.readText() }
+        val elements = JSONObject(body).optJSONArray("elements") ?: return null
+        var nearest: NearbyMetroStation? = null
+        for (index in 0 until elements.length()) {
+            val element = elements.optJSONObject(index) ?: continue
+            val tags = element.optJSONObject("tags") ?: continue
+            val name = tags.optString("name:fa").takeIf { it.isNotBlank() && it != "null" }
+                ?: tags.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: continue
+            val lat = if (element.has("lat")) element.optDouble("lat") else element.optJSONObject("center")?.optDouble("lat") ?: continue
+            val lon = if (element.has("lon")) element.optDouble("lon") else element.optJSONObject("center")?.optDouble("lon") ?: continue
+            val distance = haversineMeters(latitude, longitude, lat, lon).roundToInt()
+            if (nearest == null || distance < nearest.distanceMeters) nearest = NearbyMetroStation(name, distance)
+        }
+        return nearest
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun haversineMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    val earthRadius = 6_371_000.0
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLon = Math.toRadians(lon2 - lon1)
+    val a = sin(dLat / 2).pow(2) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2)
+    return 2 * earthRadius * asin(sqrt(a))
+}

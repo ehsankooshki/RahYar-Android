@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.SystemClock
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
@@ -242,6 +243,37 @@ fun RahYarMapScreen() {
         }
         Text(status, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        if (nearbyPlaces.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                Text(
+                    "مکان‌های پیدا‌شده؛ برای انتخاب مقصد لمس کن",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                )
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    nearbyPlaces.forEach { place ->
+                        Card(
+                            modifier = Modifier.width(190.dp).clickable {
+                                selectedPoint = place.point
+                                roadRoute = null
+                                status = "«${place.name}» به‌عنوان مقصد انتخاب شد."
+                                mapView?.controller?.animateTo(place.point)
+                            },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(place.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                Text(place.category, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                Text("انتخاب به‌عنوان مقصد ←", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         AndroidView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             factory = { ctx ->

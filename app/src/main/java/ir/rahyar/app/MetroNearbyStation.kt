@@ -8,6 +8,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -31,7 +32,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
-private data class NearbyMetroStation(val name: String, val distanceMeters: Int)
+private data class NearbyMetroStation(val name: String, val distanceMeters: Int, val accuracyMeters: Int)
 
 @Composable
 fun MetroNearbyStationFinder() {
@@ -40,13 +41,16 @@ fun MetroNearbyStationFinder() {
     var status by remember { mutableStateOf("برای یافتن نزدیک‌ترین ایستگاه، موقعیت مکانی فقط هنگام استفاده از این قابلیت دریافت می‌شود.") }
     var station by remember { mutableStateOf<NearbyMetroStation?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var speechReady by remember { mutableStateOf(false) }
+    val speech = remember(context) { TextToSpeech(context) { result -> speechReady = result == TextToSpeech.SUCCESS } }
+    DisposableEffect(speech) { onDispose { speech.stop(); speech.shutdown() } }
 
     fun searchNearby(location: Location) {
         loading = true
         status = "در حال بررسی ایستگاه‌های مترو در شعاع ۳ کیلومتری…"
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { findNearestMetroStation(location.latitude, location.longitude) }.getOrNull()
+                runCatching { findNearestMetroStation(location.latitude, location.longitude, location.accuracy.roundToInt()) }.getOrNull()
             }
             loading = false
             station = result
@@ -111,6 +115,16 @@ fun MetroNearbyStationFinder() {
             station?.let { found ->
                 Text(found.name, color = Color(0xFF16A6A1), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                 Text(if (found.distanceMeters < 1000) "حدود ${found.distanceMeters} متر فاصله مستقیم" else "حدود %.1f کیلومتر فاصله مستقیم".format(Locale.US, found.distanceMeters / 1000.0), color = Color(0xFF243B53), fontSize = 13.sp)
+                Text("دقت موقعیت گوشی: حدود ${found.accuracyMeters} متر", color = Color(0xFF6B8192), fontSize = 11.sp)
+                OutlinedButton(
+                    onClick = {
+                        speech.language = Locale("fa", "IR")
+                        val distanceText = if (found.distanceMeters < 1000) "${found.distanceMeters} متر" else "حدود %.1f کیلومتر".format(Locale.US, found.distanceMeters / 1000.0)
+                        speech.speak("نزدیک‌ترین ایستگاه مترو، ${found.name} است. فاصله مستقیم، $distanceText.", TextToSpeech.QUEUE_FLUSH, null, "rahyar-nearest-station")
+                    },
+                    enabled = speechReady,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("پخش اعلام صوتی ایستگاه") }
             }
             Button(
                 onClick = {
@@ -127,7 +141,7 @@ fun MetroNearbyStationFinder() {
     }
 }
 
-private fun findNearestMetroStation(latitude: Double, longitude: Double): NearbyMetroStation? {
+private fun findNearestMetroStation(latitude: Double, longitude: Double, accuracyMeters: Int): NearbyMetroStation? {
     val query = """
         [out:json][timeout:12];
         (
@@ -156,7 +170,7 @@ private fun findNearestMetroStation(latitude: Double, longitude: Double): Nearby
             val lat = if (element.has("lat")) element.optDouble("lat") else element.optJSONObject("center")?.optDouble("lat") ?: continue
             val lon = if (element.has("lon")) element.optDouble("lon") else element.optJSONObject("center")?.optDouble("lon") ?: continue
             val distance = haversineMeters(latitude, longitude, lat, lon).roundToInt()
-            if (nearest == null || distance < nearest.distanceMeters) nearest = NearbyMetroStation(name, distance)
+            if (nearest == null || distance < nearest.distanceMeters) nearest = NearbyMetroStation(name, distance, accuracyMeters)
         }
         return nearest
     } finally {

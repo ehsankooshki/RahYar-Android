@@ -75,7 +75,7 @@ private fun RahYarApp() {
                     labels.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index,
-                            onClick = { tab = index },
+                            onClick = { if (index == 1 && tab != 3) selectedSavedPlace = null; tab = index },
                             icon = {
                                 Box(
                                     Modifier
@@ -107,9 +107,9 @@ private fun RahYarApp() {
                     onDestinationChange = { destination = it },
                     mode = mode,
                     onModeChange = { mode = it },
-                    onFindRoute = { mapCategory = "همه"; tab = 1 },
-                    onDiscoverNearby = { mapCategory = "همه"; tab = 1 },
-                    onOpenAttractions = { mapCategory = "موزه و جاذبه"; tab = 1 },
+                    onFindRoute = { selectedSavedPlace = null; mapCategory = "همه"; tab = 1 },
+                    onDiscoverNearby = { selectedSavedPlace = null; mapCategory = "همه"; tab = 1 },
+                    onOpenAttractions = { selectedSavedPlace = null; mapCategory = "موزه و جاذبه"; tab = 1 },
                     onOpenMetro = { tab = 2 }
                 )
                 1 -> RahYarMapScreen(

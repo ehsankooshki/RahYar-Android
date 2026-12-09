@@ -78,8 +78,8 @@ private fun RahYarApp() {
     MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Teal, background = Pale)) {
         Scaffold(containerColor = Pale, bottomBar = {
             NavigationBar(containerColor = Color.White) {
-                listOf("خانه", "علاقه‌مندی‌ها", "رزروهای من", "حساب من").forEachIndexed { index, label ->
-                    NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Text(listOf("⌂", "♡", "▣", "☻")[index]) }, label = { Text(label, fontSize = 10.sp) })
+                listOf("خانه", "نقشه", "علاقه‌مندی‌ها", "رزروهای من", "حساب من").forEachIndexed { index, label ->
+                    NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Text(listOf("⌂", "⌖", "♡", "▣", "☻")[index]) }, label = { Text(label, fontSize = 10.sp) })
                 }
             }
         }) { padding ->
@@ -128,12 +128,13 @@ private fun RahYarApp() {
                     if (mode == "گردشگر") Text("جاذبه‌ها، کافه‌ها، رستوران‌ها و رویدادها در بخش گردشگری اضافه خواهند شد.", color = Ink)
                     Text("«بسیار سفر باید تا پخته شود خامی»", color = Navy)
                 }
-                1 -> Column(Modifier.fillMaxSize().padding(padding).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                1 -> RahYarMapScreen()
+                2 -> Column(Modifier.fillMaxSize().padding(padding).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("علاقه‌مندی‌ها", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     if (saved.isEmpty()) Text("هنوز مسیری ذخیره نکرده‌ای.", color = Ink)
                     saved.forEach { item -> Card { Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text(item, Modifier.weight(1f)); TextButton(onClick = { saved = saved - item }) { Text("حذف") } } } }
                 }
-                2 -> InfoPage(padding, "رزروهای من", "رزرو میز و خرید بلیت پس از اتصال به ارائه‌دهندگان معتبر فعال می‌شود.")
+                3 -> InfoPage(padding, "رزروهای من", "رزرو میز و خرید بلیت پس از اتصال به ارائه‌دهندگان معتبر فعال می‌شود.")
                 else -> InfoPage(padding, "حساب کاربری", "تنظیمات اعلان‌ها، حریم خصوصی و دسترسی مکان در این بخش قرار می‌گیرد.")
             }
         }

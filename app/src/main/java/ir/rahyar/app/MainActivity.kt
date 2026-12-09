@@ -331,7 +331,7 @@ private fun SavedPlacesPage(padding: PaddingValues, onOpenPlace: (SavedPlaceEntr
                 }
             }
         } else {
-            places.forEach { name ->
+            places.forEach { place ->
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp)) {
                     Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Teal.copy(alpha = .12f)), contentAlignment = Alignment.Center) {

@@ -145,6 +145,19 @@ fun MetroGuideScreen(padding: PaddingValues) {
                                             else "به ایستگاه مقصد $end رسیدی.",
                                             color = Color(0xFF315B64), fontSize = 13.sp, lineHeight = 21.sp
                                         )
+                                        if (guiding) {
+                                            LinearProgressIndicator(
+                                                progress = { currentStepIndex.toFloat() / route.size.toFloat() },
+                                                modifier = Modifier.fillMaxWidth().height(7.dp),
+                                                color = Color(0xFF16A6A1),
+                                                trackColor = Color(0xFFD5E9E7)
+                                            )
+                                            Text(
+                                                if (currentStepIndex < route.size) "پیشرفت سفر: $currentStepIndex از ${route.size} مرحله"
+                                                else "سفر با موفقیت به پایان رسید",
+                                                color = Color(0xFF6B8192), fontSize = 11.sp
+                                            )
+                                        }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Button(
                                                 onClick = {

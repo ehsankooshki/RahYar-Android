@@ -139,7 +139,7 @@ fun RahYarMapScreen() {
                 },
                 enabled = !isLoadingNearby,
                 modifier = Modifier.weight(1f)
-            ) { Text(if (isLoadingNearby) "در حال جست‌وجو…" else "مکان‌های اطراف من") }
+            ) { Text(if (isLoadingNearby) "در حال جست‌وجو…" else "جست‌وجوی اطراف نقشه") }
             OutlinedButton(onClick = { nearbyPlaces = emptyList(); status = "نشانگرهای مکان‌های اطراف پاک شدند." }) {
                 Text("پاک‌کردن")
             }

@@ -34,6 +34,8 @@ private val Ink = Color(0xFF243B53)
 private val Muted = Color(0xFF6B8192)
 private val Gold = Color(0xFFE7B65A)
 
+private data class SavedPlaceEntry(val name: String, val latitude: Double, val longitude: Double)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +53,7 @@ private fun RahYarApp() {
     var mode by remember { mutableStateOf("همسفر") }
     var tab by remember { mutableIntStateOf(0) }
     var mapCategory by remember { mutableStateOf("همه") }
+    var selectedSavedPlace by remember { mutableStateOf<SavedPlaceEntry?>(null) }
     var saved by remember { mutableStateOf(listOf<String>()) }
 
     MaterialTheme(
@@ -109,9 +112,19 @@ private fun RahYarApp() {
                     onOpenAttractions = { mapCategory = "موزه و جاذبه"; tab = 1 },
                     onOpenMetro = { tab = 2 }
                 )
-                1 -> RahYarMapScreen(initialSearch = destination, initialCategory = mapCategory)
+                1 -> RahYarMapScreen(
+                    initialSearch = if (selectedSavedPlace == null) destination else "",
+                    initialCategory = mapCategory,
+                    initialLatitude = selectedSavedPlace?.latitude,
+                    initialLongitude = selectedSavedPlace?.longitude,
+                    initialPlaceName = selectedSavedPlace?.name.orEmpty()
+                )
                 2 -> MetroGuideScreen(padding)
-                3 -> SavedPlacesPage(padding, onOpenPlace = { name -> destination = name; tab = 1 })
+                3 -> SavedPlacesPage(padding, onOpenPlace = { place ->
+                    selectedSavedPlace = place
+                    destination = ""
+                    tab = 1
+                })
                 4 -> SimplePage(padding, "رزروهای من", "رزرو میز، بلیت جاذبه‌ها و رویدادها پس از اتصال امن به ارائه‌دهندگان نمایش داده می‌شود.", "▣")
                 else -> SimplePage(padding, "حساب کاربری", "مدیریت حریم خصوصی، اعلان‌ها، دسترسی مکان و تنظیمات برنامه.", "●")
             }
@@ -300,9 +313,9 @@ private fun SimplePage(padding: PaddingValues, title: String, description: Strin
 
 
 @Composable
-private fun SavedPlacesPage(padding: PaddingValues, onOpenPlace: (String) -> Unit) {
+private fun SavedPlacesPage(padding: PaddingValues, onOpenPlace: (SavedPlaceEntry) -> Unit) {
     val context = LocalContext.current
-    var places by remember { mutableStateOf(readSavedPlaceNames(context)) }
+    var places by remember { mutableStateOf(readSavedPlaces(context)) }
     Column(
         Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -325,18 +338,18 @@ private fun SavedPlacesPage(padding: PaddingValues, onOpenPlace: (String) -> Uni
                             Text("⌖", color = Teal, fontSize = 23.sp)
                         }
                         Text(name, Modifier.weight(1f), color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                        TextButton(onClick = { onOpenPlace(name) }) { Text("نمایش روی نقشه") }
+                        TextButton(onClick = { onOpenPlace(place) }) { Text("نمایش روی نقشه") }
                     }
                 }
             }
-            OutlinedButton(onClick = { places = readSavedPlaceNames(context) }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { places = readSavedPlaces(context) }, modifier = Modifier.fillMaxWidth()) {
                 Text("به‌روزرسانی فهرست")
             }
         }
     }
 }
 
-private fun readSavedPlaceNames(context: android.content.Context): List<String> {
+private fun readSavedPlaces(context: android.content.Context): List<SavedPlaceEntry> {
     return try {
         val raw = context.getSharedPreferences("rahyar_saved_places", android.content.Context.MODE_PRIVATE)
             .getString("items", "[]") ?: "[]"
@@ -345,8 +358,12 @@ private fun readSavedPlaceNames(context: android.content.Context): List<String> 
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
                 val name = item.optString("name").trim()
-                if (name.isNotBlank()) add(name)
+                val latitude = item.optDouble("lat", Double.NaN)
+                val longitude = item.optDouble("lon", Double.NaN)
+                if (name.isNotBlank() && latitude.isFinite() && longitude.isFinite()) {
+                    add(SavedPlaceEntry(name, latitude, longitude))
+                }
             }
-        }.distinct()
+        }.distinctBy { "${it.latitude}:${it.longitude}" }
     } catch (_: Exception) { emptyList() }
 }

@@ -41,14 +41,23 @@ private val metroGraph: Map<MetroNode, List<MetroNode>> by lazy {
             graph.getValue(b).add(a)
         }
     }
-    // انتقال بین خطوط فقط در ایستگاه‌های مشترک انجام می‌شود.
-    graph.keys.groupBy { it.name }.values.forEach { interchangeNodes ->
-        interchangeNodes.forEach { from ->
-            interchangeNodes.filter { it != from }.forEach { to ->
-                graph.getValue(from).add(to)
+    // فقط ایستگاه‌های تعویض خطِ مشخص‌شده در داده‌های فعلی به هم متصل می‌شوند.
+    // یکسان بودن نام به‌تنهایی برای ایجاد اتصال کافی نیست.
+    val interchangeStationNames = setOf(
+        "امام خمینی", "شهید بهشتی", "هفت تیر", "دروازه دولت",
+        "دروازه شمیران", "امام حسین", "تئاتر شهر", "میدان محمدیه",
+        "میدان حضرت ولیعصر", "شادمان", "صادقیه", "ارم سبز",
+        "شهید نواب صفوی", "توحید", "دانشگاه تربیت مدرس"
+    )
+    graph.keys.groupBy { it.name }
+        .filterKeys { it in interchangeStationNames }
+        .values.forEach { interchangeNodes ->
+            interchangeNodes.forEach { from ->
+                interchangeNodes.filter { it != from }.forEach { to ->
+                    graph.getValue(from).add(to)
+                }
             }
         }
-    }
     graph.mapValues { it.value.toList() }
 }
 
@@ -93,10 +102,22 @@ fun MetroGuideScreen(padding: PaddingValues) {
     var guiding by remember { mutableStateOf(false) }
     var currentStepIndex by remember { mutableIntStateOf(0) }
     var speechReady by remember { mutableStateOf(false) }
+    var speechStatus by remember { mutableStateOf("در حال آماده‌سازی صدای فارسی…") }
     val context = LocalContext.current
+    val speechRef = remember { mutableStateOf<TextToSpeech?>(null) }
     val speech = remember(context) {
-        TextToSpeech(context) { status -> speechReady = status == TextToSpeech.SUCCESS }
+        TextToSpeech(context) { status ->
+            val languageResult = if (status == TextToSpeech.SUCCESS) {
+                speechRef.value?.setLanguage(Locale("fa", "IR")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            } else TextToSpeech.LANG_NOT_SUPPORTED
+            speechReady = status == TextToSpeech.SUCCESS &&
+                languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+            speechStatus = if (speechReady) "صدای فارسی آماده است."
+                else "صدای فارسی روی موتور گفتار این دستگاه در دسترس نیست؛ تنظیمات گفتار گوشی را بررسی کن."
+        }
     }
+    speechRef.value = speech
     DisposableEffect(speech) {
         onDispose { speech.stop(); speech.shutdown() }
     }
@@ -107,6 +128,7 @@ fun MetroGuideScreen(padding: PaddingValues) {
     ) {
         Text("راهنمای مترو تهران", color = Color(0xFF102A43), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text("مبدأ و مقصد را انتخاب کن تا مسیر و ایستگاه‌های تعویض خط نمایش داده شود.", color = Color(0xFF6B8192), fontSize = 12.sp, lineHeight = 20.sp)
+        Text(speechStatus, color = Color(0xFF6B8192), fontSize = 10.sp)
         MetroStationPicker("ایستگاه مبدأ", start, { start = it; searched = false; guiding = false; currentStepIndex = 0 })
         MetroStationPicker("ایستگاه مقصد", end, { end = it; searched = false; guiding = false; currentStepIndex = 0 })
         Button(

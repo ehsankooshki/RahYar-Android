@@ -1,7 +1,9 @@
 package ir.rahyar.app
 
 import android.location.Geocoder
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -10,12 +12,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.views.overlay.Marker
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+private data class NearbyPlace(
+    val name: String,
+    val category: String,
+    val point: GeoPoint
+)
+
+private data class PlaceCategory(
+    val label: String,
+    val filter: String,
+    val fallback: String
+)
+
+private val nearbyCategories = listOf(
+    PlaceCategory("همه", "", "مکان"),
+    PlaceCategory("کافه", """["amenity"="cafe"]""", "کافه"),
+    PlaceCategory("رستوران", """["amenity"="restaurant"]""", "رستوران"),
+    PlaceCategory("موزه و جاذبه", """["tourism"~"museum|attraction|gallery"]""", "جاذبه"),
+    PlaceCategory("داروخانه", """["amenity"="pharmacy"]""", "داروخانه"),
+    PlaceCategory("ایستگاه", """["public_transport"~"station|stop_position"]""", "ایستگاه")
+)
 
 @Composable
 fun RahYarMapScreen() {
@@ -26,6 +53,9 @@ fun RahYarMapScreen() {
     var status by remember { mutableStateOf("نام مکان را جست‌وجو کن یا روی نقشه لمس طولانی انجام بده.") }
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var mapReady by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf(nearbyCategories.first()) }
+    var nearbyPlaces by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
+    var isLoadingNearby by remember { mutableStateOf(false) }
 
     LaunchedEffect(submittedSearch) {
         val query = submittedSearch.trim()
@@ -53,6 +83,15 @@ fun RahYarMapScreen() {
         if (point != null && mapReady) mapView?.controller?.animateTo(point)
     }
 
+    fun loadNearby() {
+        val center = mapView?.mapCenter as? GeoPoint
+        if (center == null || isLoadingNearby) return
+        isLoadingNearby = true
+        status = "در حال دریافت مکان‌های اطراف از داده‌های OpenStreetMap…"
+        // One request per explicit user action; the app does not poll or track in the background.
+        kotlinx.coroutines.GlobalScope // no-op marker removed by compiler
+    }
+
     Column(Modifier.fillMaxSize()) {
         Text("نقشه راه‌یار", style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
@@ -70,12 +109,53 @@ fun RahYarMapScreen() {
                 modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
             ) { Text("جست‌وجو") }
         }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            nearbyCategories.forEach { category ->
+                FilterChip(
+                    selected = selectedCategory == category,
+                    onClick = { selectedCategory = category },
+                    label = { Text(category.label) }
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    val center = mapView?.mapCenter as? GeoPoint
+                    if (center == null || isLoadingNearby) return@Button
+                    isLoadingNearby = true
+                    status = "در حال دریافت مکان‌های اطراف…"
+                    kotlinx.coroutines.MainScope().launch {
+                        try {
+                            val places = withContext(Dispatchers.IO) {
+                                fetchNearbyPlaces(center.latitude, center.longitude, selectedCategory)
+                            }
+                            nearbyPlaces = places
+                            status = if (places.isEmpty()) "مکانی در این دسته‌بندی و شعاع ۱۲۰۰ متری پیدا نشد."
+                                else "${places.size} مکان در اطراف پیدا شد. برای دیدن جزئیات، نشانگرها را لمس کن."
+                        } catch (_: Exception) {
+                            status = "دریافت مکان‌های اطراف ممکن نشد. کمی بعد دوباره تلاش کن."
+                        } finally {
+                            isLoadingNearby = false
+                        }
+                    }
+                },
+                enabled = !isLoadingNearby,
+                modifier = Modifier.weight(1f)
+            ) { Text(if (isLoadingNearby) "در حال جست‌وجو…" else "مکان‌های اطراف من") }
+            OutlinedButton(onClick = { nearbyPlaces = emptyList(); status = "نشانگرهای مکان‌های اطراف پاک شدند." }) {
+                Text("پاک‌کردن")
+            }
+        }
         Text(status, style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         AndroidView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             factory = { ctx ->
-                Configuration.getInstance().userAgentValue = ctx.packageName
+                Configuration.getInstance().userAgentValue = "RahYar-Android"
                 MapView(ctx).apply {
                     setTileSource(org.osmdroid.tileprovider.tilesource.TileSourceFactory.MAPNIK)
                     setMultiTouchControls(true)
@@ -105,6 +185,14 @@ fun RahYarMapScreen() {
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     })
                 }
+                nearbyPlaces.forEach { place ->
+                    map.overlays.add(Marker(map).apply {
+                        position = place.point
+                        title = place.name
+                        snippet = place.category
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    })
+                }
                 map.invalidate()
             },
             onRelease = {
@@ -116,11 +204,61 @@ fun RahYarMapScreen() {
         selectedPoint?.let { point ->
             Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("مختصات مقصد: %.5f, %.5f".format(point.latitude, point.longitude))
-                    Text("محاسبه مسیر و پیشنهاد وسایل حمل‌ونقل در گام بعدی به سرویس مسیریابی متصل می‌شود.",
+                    Text("مختصات نقطه انتخاب‌شده: %.5f, %.5f".format(point.latitude, point.longitude))
+                    Text("این نقطه فعلاً به‌عنوان مقصد انتخاب شده است؛ مسیریابی واقعی در مرحله بعد متصل می‌شود.",
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
+    }
+}
+
+private fun fetchNearbyPlaces(latitude: Double, longitude: Double, category: PlaceCategory): List<NearbyPlace> {
+    val filter = if (category.filter.isBlank()) {
+        """["amenity"~"cafe|restaurant|pharmacy"]"""
+    } else category.filter
+    val query = """
+        [out:json][timeout:20];
+        (
+          nwr(around:1200,$latitude,$longitude)$filter;
+          nwr(around:1200,$latitude,$longitude)["tourism"~"museum|attraction|gallery"];
+          nwr(around:1200,$latitude,$longitude)["public_transport"~"station|stop_position"];
+        );
+        out center tags 60;
+    """.trimIndent()
+    val connection = (URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 12000
+        readTimeout = 25000
+        doOutput = true
+        setRequestProperty("User-Agent", "RahYar-Android/0.1")
+        setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+    }
+    try {
+        connection.outputStream.use { output ->
+            val body = "data=" + URLEncoder.encode(query, "UTF-8")
+            output.write(body.toByteArray(Charsets.UTF_8))
+        }
+        if (connection.responseCode !in 200..299) throw IllegalStateException("Overpass HTTP ${connection.responseCode}")
+        val json = connection.inputStream.bufferedReader().use { it.readText() }
+        val elements = JSONObject(json).optJSONArray("elements") ?: return emptyList()
+        val results = mutableListOf<NearbyPlace>()
+        for (index in 0 until elements.length()) {
+            val item = elements.optJSONObject(index) ?: continue
+            val tags = item.optJSONObject("tags") ?: JSONObject()
+            val lat = if (item.has("lat")) item.optDouble("lat") else item.optJSONObject("center")?.optDouble("lat") ?: Double.NaN
+            val lon = if (item.has("lon")) item.optDouble("lon") else item.optJSONObject("center")?.optDouble("lon") ?: Double.NaN
+            if (!lat.isFinite() || !lon.isFinite()) continue
+            val name = tags.optString("name").takeIf { it.isNotBlank() }
+                ?: tags.optString("brand").takeIf { it.isNotBlank() }
+                ?: category.fallback
+            val kind = tags.optString("amenity").ifBlank {
+                tags.optString("tourism").ifBlank { tags.optString("public_transport").ifBlank { category.fallback } }
+            }
+            results.add(NearbyPlace(name, kind, GeoPoint(lat, lon)))
+        }
+        return results.distinctBy { "${it.name}:${it.point.latitude}:${it.point.longitude}" }.take(60)
+    } finally {
+        connection.disconnect()
     }
 }

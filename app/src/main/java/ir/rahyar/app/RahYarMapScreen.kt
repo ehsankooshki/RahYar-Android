@@ -74,7 +74,7 @@ private val nearbyCategories = listOf(
 )
 
 @Composable
-fun RahYarMapScreen(initialSearch: String = "") {
+fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "همه") {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var selectedPoint by remember { mutableStateOf<GeoPoint?>(null) }
@@ -88,6 +88,9 @@ fun RahYarMapScreen(initialSearch: String = "") {
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var mapReady by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf(nearbyCategories.first()) }
+    LaunchedEffect(initialCategory) {
+        selectedCategory = nearbyCategories.firstOrNull { it.label == initialCategory } ?: nearbyCategories.first()
+    }
     var nearbyPlaces by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
     var savedPlaces by remember { mutableStateOf(loadSavedPlaces(context)) }
     var recentPlaces by remember { mutableStateOf(loadRecentPlaces(context)) }

@@ -337,7 +337,7 @@ private fun SavedPlacesPage(padding: PaddingValues, onOpenPlace: (SavedPlaceEntr
                         Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Teal.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
                             Text("⌖", color = Teal, fontSize = 23.sp)
                         }
-                        Text(name, Modifier.weight(1f), color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        Text(place.name, Modifier.weight(1f), color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                         TextButton(onClick = { onOpenPlace(place) }) { Text("نمایش روی نقشه") }
                     }
                 }

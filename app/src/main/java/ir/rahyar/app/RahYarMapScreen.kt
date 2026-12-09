@@ -45,7 +45,8 @@ private data class NearbyPlace(
     val point: GeoPoint
 )
 
-private data class RoadRoute(val points: List<GeoPoint>, val distanceMeters: Double, val durationSeconds: Double)
+private data class RouteStep(val instruction: String, val roadName: String, val distanceMeters: Double)
+private data class RoadRoute(val points: List<GeoPoint>, val distanceMeters: Double, val durationSeconds: Double, val steps: List<RouteStep>)
 
 private data class RouteHistoryItem(
     val origin: GeoPoint,
@@ -270,6 +271,22 @@ fun RahYarMapScreen() {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
                     Text("مسیر جاده‌ای آزمایشی", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text("فاصله: %.1f کیلومتر | زمان تخمینی: %d دقیقه".format(route.distanceMeters / 1000.0, (route.durationSeconds / 60.0).toInt()))
+                    Text("راهنمای مرحله‌به‌مرحله مسیر خودرو:", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    if (route.steps.isEmpty()) {
+                        Text("راهنمای جزئی برای این مسیر دریافت نشد.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        route.steps.take(8).forEachIndexed { index, step ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("${index + 1}.", color = MaterialTheme.colorScheme.primary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                Column(Modifier.weight(1f)) {
+                                    Text(step.instruction, style = MaterialTheme.typography.bodySmall)
+                                    if (step.roadName.isNotBlank()) Text(step.roadName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                }
+                                if (step.distanceMeters > 0) Text(if (step.distanceMeters >= 1000) "%.1f km".format(step.distanceMeters / 1000.0) else "%d m".format(step.distanceMeters.toInt()), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        if (route.steps.size > 8) Text("ادامه مسیر شامل ${route.steps.size - 8} مرحله دیگر است.", style = MaterialTheme.typography.labelSmall)
+                    }
                     Text("برآورد OSRM؛ ترافیک لحظه‌ای و حمل‌ونقل عمومی را شامل نمی‌شود.", style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -691,7 +708,7 @@ private fun fetchNearbyPlaces(latitude: Double, longitude: Double, category: Pla
 
 private fun fetchRoadRoute(origin: GeoPoint, destination: GeoPoint): RoadRoute {
     val url = "https://router.project-osrm.org/route/v1/driving/" +
-        "${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}?overview=full&geometries=geojson"
+        "${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}?overview=full&geometries=geojson&steps=true"
     val connection = (URL(url).openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 12000
@@ -711,9 +728,51 @@ private fun fetchRoadRoute(origin: GeoPoint, destination: GeoPoint): RoadRoute {
             }
         }
         if (points.isEmpty()) throw IllegalStateException("Empty route geometry")
-        return RoadRoute(points, route.optDouble("distance"), route.optDouble("duration"))
+        val steps = buildList {
+            val legs = route.optJSONArray("legs") ?: JSONArray()
+            for (legIndex in 0 until legs.length()) {
+                val leg = legs.optJSONObject(legIndex) ?: continue
+                val legSteps = leg.optJSONArray("steps") ?: JSONArray()
+                for (stepIndex in 0 until legSteps.length()) {
+                    val step = legSteps.optJSONObject(stepIndex) ?: continue
+                    val maneuver = step.optJSONObject("maneuver") ?: JSONObject()
+                    val instruction = describeManeuver(maneuver.optString("type"), maneuver.optString("modifier"))
+                    if (instruction.isNotBlank()) add(RouteStep(instruction, step.optString("name"), step.optDouble("distance", 0.0)))
+                }
+            }
+        }
+        return RoadRoute(points, route.optDouble("distance"), route.optDouble("duration"), steps)
     } finally {
         connection.disconnect()
+    }
+}
+
+private fun describeManeuver(type: String, modifier: String): String {
+    val direction = when (modifier) {
+        "left" -> "به چپ بپیچ"
+        "slight left" -> "کمی به چپ متمایل شو"
+        "sharp left" -> "به‌شدت به چپ بپیچ"
+        "right" -> "به راست بپیچ"
+        "slight right" -> "کمی به راست متمایل شو"
+        "sharp right" -> "به‌شدت به راست بپیچ"
+        "straight" -> "مستقیم ادامه بده"
+        "uturn" -> "دور بزن"
+        else -> ""
+    }
+    return when (type) {
+        "depart" -> "حرکت را آغاز کن"
+        "arrive" -> "به مقصد می‌رسی"
+        "turn" -> direction.ifBlank { "تغییر مسیر بده" }
+        "continue" -> direction.ifBlank { "مسیر را ادامه بده" }
+        "merge" -> "به مسیر اصلی ملحق شو"
+        "on ramp" -> "وارد رمپ شو"
+        "off ramp" -> "از رمپ خارج شو"
+        "fork" -> if (direction.isBlank()) "در دوراهی مسیر را دنبال کن" else "در دوراهی $direction"
+        "end of road" -> if (direction.isBlank()) "در انتهای خیابان تغییر مسیر بده" else "در انتهای خیابان $direction"
+        "roundabout", "rotary" -> if (direction.isBlank()) "وارد میدان شو و خروجی مشخص‌شده را دنبال کن" else "در میدان $direction"
+        "roundabout turn" -> "در میدان از خروجی مشخص‌شده خارج شو"
+        "notification" -> "به مسیر توجه کن"
+        else -> direction.ifBlank { "مسیر را ادامه بده" }
     }
 }
 

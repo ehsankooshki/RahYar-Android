@@ -79,7 +79,9 @@ fun RahYarMapScreen(
     initialCategory: String = "همه",
     initialLatitude: Double? = null,
     initialLongitude: Double? = null,
-    initialPlaceName: String = ""
+    initialPlaceName: String = "",
+    initialDiscoverNearby: Boolean = false,
+    onDiscoverNearbyHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -103,6 +105,7 @@ fun RahYarMapScreen(
     var recentPlaces by remember { mutableStateOf(loadRecentPlaces(context)) }
     var routeHistory by remember { mutableStateOf(loadRouteHistory(context)) }
     var isLoadingNearby by remember { mutableStateOf(false) }
+    var pendingNearbySearch by remember { mutableStateOf(false) }
     var speechAvailable by remember { mutableStateOf(false) }
     var speechMessage by remember { mutableStateOf("در حال آماده‌سازی صدای فارسی…") }
     val speakerRef = remember { mutableStateOf<TextToSpeech?>(null) }
@@ -127,25 +130,75 @@ fun RahYarMapScreen(
         }
     }
 
+    fun searchNearbyAt(point: GeoPoint) {
+        currentPoint = point
+        originPoint = point
+        mapView?.controller?.animateTo(point)
+        isLoadingNearby = true
+        status = "در حال جست‌وجوی مکان‌های اطراف موقعیت فعلی…"
+        coroutineScope.launch {
+            try {
+                val places = withContext(Dispatchers.IO) {
+                    fetchNearbyPlaces(point.latitude, point.longitude, selectedCategory)
+                }
+                nearbyPlaces = places
+                status = if (places.isEmpty()) "در شعاع ۱۲۰۰ متری موقعیت فعلی مکانی در این دسته‌بندی پیدا نشد."
+                    else "${places.size} مکان در اطراف موقعیت فعلی پیدا شد."
+            } catch (_: Exception) {
+                status = "جست‌وجوی مکان‌های اطراف ممکن نشد. اتصال اینترنت را بررسی و دوباره تلاش کن."
+            } finally {
+                isLoadingNearby = false
+            }
+        }
+    }
+
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
             requestCurrentLocation(context) { point ->
                 if (point != null) {
-                    currentPoint = point
-                    originPoint = point
-                    mapView?.controller?.animateTo(point)
-                    status = "موقعیت فعلی دستگاه دریافت و به‌عنوان مبدأ ثبت شد."
-                } else status = "موقعیت فعلی دریافت نشد؛ GPS یا خدمات مکان‌یابی را بررسی کن."
+                    if (pendingNearbySearch) {
+                        pendingNearbySearch = false
+                        searchNearbyAt(point)
+                    } else {
+                        currentPoint = point
+                        originPoint = point
+                        mapView?.controller?.animateTo(point)
+                        status = "موقعیت فعلی دستگاه دریافت و به‌عنوان مبدأ ثبت شد."
+                    }
+                } else {
+                    pendingNearbySearch = false
+                    status = "موقعیت فعلی دریافت نشد؛ GPS یا خدمات مکان‌یابی را بررسی کن."
+                }
             }
-        } else status = "برای دریافت موقعیت، باید اجازه مکان را بدهی."
+        } else {
+            pendingNearbySearch = false
+            status = "برای دریافت موقعیت و کشف مکان‌های اطراف، باید اجازه مکان را بدهی."
+        }
     }
 
     LaunchedEffect(initialSearch) {
         if (initialSearch.isNotBlank()) {
             searchText = initialSearch
             submittedSearch = initialSearch
+        }
+    }
+
+    LaunchedEffect(initialDiscoverNearby, mapReady) {
+        if (initialDiscoverNearby && mapReady) {
+            onDiscoverNearbyHandled()
+            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (fine || coarse) {
+                requestCurrentLocation(context) { point ->
+                    if (point != null) searchNearbyAt(point)
+                    else status = "موقعیت فعلی دریافت نشد؛ GPS یا خدمات مکان‌یابی را بررسی کن."
+                }
+            } else {
+                pendingNearbySearch = true
+                locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }
         }
     }
 

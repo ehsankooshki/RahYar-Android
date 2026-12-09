@@ -14,6 +14,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 
 private data class MetroNode(val name: String, val line: Int)
 private data class MetroLeg(val station: String, val line: Int)
@@ -66,6 +69,14 @@ fun MetroGuideScreen(padding: PaddingValues) {
     var end by remember { mutableStateOf("میدان انقلاب") }
     var result by remember { mutableStateOf<List<MetroNode>?>(null) }
     var searched by remember { mutableStateOf(false) }
+    var speechReady by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val speech = remember(context) {
+        TextToSpeech(context) { status -> speechReady = status == TextToSpeech.SUCCESS }
+    }
+    DisposableEffect(speech) {
+        onDispose { speech.stop(); speech.shutdown() }
+    }
 
     Column(
         Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
@@ -95,6 +106,28 @@ fun MetroGuideScreen(padding: PaddingValues) {
                             Text("مسیر پیشنهادی", color = Color(0xFF102A43), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("از $start تا $end", color = Color(0xFF6B8192), fontSize = 12.sp)
                             Text("${route.size} حرکت بین ایستگاه‌ها  •  ${changes.size} تعویض خط", color = Color(0xFF16A6A1), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            OutlinedButton(
+                                onClick = {
+                                    if (speechReady) {
+                                        speech.language = Locale("fa", "IR")
+                                        val instructions = buildString {
+                                            append("از ایستگاه $start حرکت کن. ")
+                                            route.forEachIndexed { index, step ->
+                                                if (index > 0 && route[index - 1].line != step.line) {
+                                                    append("در ایستگاه ${step.name} خط را به خط ${step.line} تغییر بده. ")
+                                                } else {
+                                                    append("به ایستگاه ${step.name} می‌رسی. ")
+                                                }
+                                            }
+                                            append("مقصد تو ایستگاه $end است.")
+                                        }
+                                        speech.speak(instructions, TextToSpeech.QUEUE_FLUSH, null, "rahyar-metro-guide")
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = speechReady,
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text(if (speechReady) "پخش راهنمای صوتی مسیر" else "در حال آماده‌سازی صدای فارسی…") }
                             HorizontalDivider()
                             route.forEachIndexed { index, step ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

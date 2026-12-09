@@ -7,6 +7,9 @@ import android.location.LocationManager
 import android.location.LocationListener
 import android.location.Location
 import android.os.Looper
+import android.os.Handler
+import android.os.SystemClock
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -398,28 +401,57 @@ private fun fetchRoadRoute(origin: GeoPoint, destination: GeoPoint): RoadRoute {
 @Suppress("MissingPermission")
 private fun requestCurrentLocation(context: android.content.Context, onResult: (GeoPoint?) -> Unit) {
     val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager
-    val provider = when {
-        manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-        manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-        else -> null
+    val mainHandler = Handler(Looper.getMainLooper())
+    val completed = AtomicBoolean(false)
+    var cachedLocation: Location? = null
+    var listener: LocationListener? = null
+
+    fun finish(location: Location?) {
+        if (!completed.compareAndSet(false, true)) return
+        mainHandler.removeCallbacksAndMessages(null)
+        listener?.let { manager.removeUpdates(it) }
+        onResult(location?.let { GeoPoint(it.latitude, it.longitude) })
     }
-    if (provider == null) { onResult(null); return }
+
     try {
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
-                manager.removeUpdates(this)
-                onResult(GeoPoint(location.latitude, location.longitude))
-            }
+        val enabledProviders = manager.getProviders(true)
+        val provider = when {
+            LocationManager.GPS_PROVIDER in enabledProviders -> LocationManager.GPS_PROVIDER
+            LocationManager.NETWORK_PROVIDER in enabledProviders -> LocationManager.NETWORK_PROVIDER
+            else -> null
+        }
+        if (provider == null) {
+            finish(null)
+            return
+        }
+
+        cachedLocation = enabledProviders.mapNotNull { name ->
+            try { manager.getLastKnownLocation(name) } catch (_: Exception) { null }
+        }.maxByOrNull { it.elapsedRealtimeNanos }
+
+        val cached = cachedLocation
+        if (cached != null &&
+            SystemClock.elapsedRealtimeNanos() - cached.elapsedRealtimeNanos < 120_000_000_000L
+        ) {
+            finish(cached)
+            return
+        }
+
+        val locationListener = object : LocationListener {
+            override fun onLocationChanged(location: Location) = finish(location)
             @Deprecated("Deprecated in Android")
             override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
             override fun onProviderEnabled(provider: String) = Unit
             override fun onProviderDisabled(provider: String) = Unit
         }
-        manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
-        manager.getLastKnownLocation(provider)?.let { cached ->
-            manager.removeUpdates(listener)
-            onResult(GeoPoint(cached.latitude, cached.longitude))
-        }
-    } catch (_: SecurityException) { onResult(null) }
-      catch (_: Exception) { onResult(null) }
+        listener = locationListener
+        manager.requestLocationUpdates(provider, 0L, 0f, locationListener, Looper.getMainLooper())
+
+        // Do not leave GPS/network listeners running indefinitely.
+        mainHandler.postDelayed({ finish(cachedLocation) }, 15_000L)
+    } catch (_: SecurityException) {
+        finish(null)
+    } catch (_: Exception) {
+        finish(cachedLocation)
+    }
 }

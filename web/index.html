@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10263f"><meta name="description" content="راه‌یار؛ همراه هوشمند سفر و گردش">
+<title>راه‌یار | همراه هوشمند سفر</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
+:root{--navy:#10263f;--blue:#1c4568;--teal:#16a6a1;--gold:#e7b95b;--ink:#172b3d;--muted:#718096;--bg:#f3f6f8;--white:#fff;--line:#e6edf1;--shadow:0 12px 30px rgba(16,38,63,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'Vazirmatn',Tahoma,sans-serif}button,input{font:inherit}button{cursor:pointer}.app{max-width:520px;min-height:100vh;margin:auto;background:var(--bg);padding-bottom:92px;box-shadow:0 0 50px #10263f0d}.hero{background:linear-gradient(145deg,#10263f,#1c4568 72%,#176b75);color:white;padding:25px 20px 27px;border-radius:0 0 28px 28px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:220px;height:220px;border:1px solid #ffffff20;border-radius:50%;left:-85px;top:-105px;box-shadow:0 0 0 25px #ffffff08,0 0 0 55px #ffffff06}.top{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:1}.brand{display:flex;align-items:center;gap:11px}.logo{width:43px;height:43px;border-radius:14px;background:#ffffff16;border:1px solid #ffffff35;display:grid;place-items:center;color:var(--gold);font-size:25px}.brand strong{display:block;font-size:19px;letter-spacing:.2px}.brand small{display:block;color:#d4e2eb;font-size:11px;margin-top:1px}.location{border:1px solid #ffffff38;background:#ffffff12;color:white;border-radius:12px;padding:8px 10px;font-size:11px}.welcome{position:relative;z-index:1;margin:28px 0 16px}.welcome h1{font-size:22px;line-height:1.6;margin:0 0 4px;font-weight:800}.welcome p{font-size:12px;color:#d6e4ec;margin:0}.search{position:relative;z-index:1;display:flex;align-items:center;background:white;border-radius:15px;padding:5px 13px;gap:9px;box-shadow:0 8px 22px #06192b30}.search span{font-size:19px;color:#8294a4}.search input{border:0;outline:0;flex:1;min-width:0;height:42px;color:var(--ink);font-size:13px}.search button{border:0;background:var(--teal);color:white;border-radius:11px;padding:9px 14px;font-size:12px;font-weight:700}.content{padding:21px 17px}.section-head{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 13px}.section-head h2{font-size:15px;margin:0;font-weight:800}.section-head button{border:0;background:transparent;color:var(--teal);font-size:11px}.categories{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.cat{border:1px solid var(--line);background:white;border-radius:16px;padding:13px 5px 11px;text-align:center;color:var(--ink);box-shadow:0 4px 14px #10263f05;transition:.18s}.cat .ico{width:39px;height:39px;margin:0 auto 7px;border-radius:13px;background:#eaf5f5;display:grid;place-items:center;font-size:21px}.cat span:last-child{font-size:11px;font-weight:600}.cat.active{border-color:var(--teal);background:#effafa;box-shadow:0 0 0 2px #16a6a11a}.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:21px 0}.quick-card{border:0;border-radius:17px;padding:14px 13px;text-align:right;min-height:91px;color:white;background:linear-gradient(135deg,#147e83,#16a6a1);position:relative;overflow:hidden}.quick-card:nth-child(2){background:linear-gradient(135deg,#b47b28,#e7b95b);color:#263448}.quick-card b{display:block;font-size:13px;margin-bottom:4px}.quick-card small{font-size:10px;opacity:.88}.quick-card i{position:absolute;left:12px;bottom:9px;font-size:27px;font-style:normal;opacity:.75}.places{display:grid;gap:10px}.place{display:flex;align-items:center;gap:12px;background:white;border:1px solid var(--line);border-radius:16px;padding:11px;box-shadow:0 4px 14px #10263f05}.place-icon{width:53px;height:53px;border-radius:13px;background:#eaf1f5;display:grid;place-items:center;font-size:25px;flex-shrink:0}.place-info{min-width:0;flex:1}.place-info b{font-size:12px;display:block;margin-bottom:3px}.place-info small{font-size:10px;color:var(--muted)}.save{border:0;background:#f2f6f8;width:34px;height:34px;border-radius:11px;color:#8092a1;font-size:17px}.save.saved{color:#d39b2e;background:#fff7e6}.empty{display:none;text-align:center;color:var(--muted);font-size:12px;padding:20px}.quote{margin:20px 0 3px;padding:15px;border-radius:16px;background:#e9f1f5;color:#36516a;font-size:11px;text-align:center}.bottom{position:fixed;z-index:5;bottom:0;left:50%;transform:translateX(-50%);width:min(520px,100%);background:#ffffffed;backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 8px calc(9px + env(safe-area-inset-bottom))}.navitem{border:0;background:transparent;color:#8493a0;min-width:76px;padding:4px 10px;font-size:10px;display:grid;justify-items:center;gap:3px}.navitem .navico{font-size:20px}.navitem.active{color:var(--teal);font-weight:800}.toast{position:fixed;z-index:10;bottom:85px;left:50%;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:#142d45;color:white;padding:10px 15px;border-radius:12px;font-size:11px;transition:.25s;max-width:90%;text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}@media(min-width:600px){body{padding:20px 0}.app{border-radius:24px;overflow:hidden;min-height:calc(100vh - 40px)}.bottom{bottom:20px;border-radius:0 0 24px 24px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="hero">
+ <div class="top"><div class="brand"><div class="logo">⌖</div><div><strong>راه‌یار</strong><small>همراه هوشمند سفر</small></div></div><button class="location" id="locationBtn">⌖ موقعیت من</button></div>
+ <div class="welcome"><h1>کجا می‌خواهی بروی؟</h1><p>مقصدت را پیدا کن؛ راه‌یار همراه توست.</p></div>
+ <form class="search" id="searchForm"><span>⌕</span><input id="searchInput" type="search" placeholder="نام مکان، کافه، رستوران یا مقصد..." aria-label="جست‌وجوی مکان"><button type="submit">جست‌وجو</button></form>
+</header>
+<main class="content">
+ <div class="section-head"><h2>دنبال چی می‌گردی؟</h2><button id="clearFilter">نمایش همه</button></div>
+ <div class="categories" id="categories">
+  <button class="cat active" data-category="همه"><span class="ico">✦</span><span>همه</span></button>
+  <button class="cat" data-category="کافه"><span class="ico">☕</span><span>کافه</span></button>
+  <button class="cat" data-category="رستوران"><span class="ico">🍽️</span><span>رستوران</span></button>
+  <button class="cat" data-category="جاذبه"><span class="ico">🏛️</span><span>جاذبه‌ها</span></button>
+ </div>
+ <div class="quick">
+  <button class="quick-card" id="nearbyBtn"><b>کشف اطراف من</b><small>مکان‌های نزدیکت را پیدا کن</small><i>⌖</i></button>
+  <button class="quick-card" id="favoritesBtn"><b>علاقه‌مندی‌های من</b><small>مکان‌های ذخیره‌شده</small><i>♡</i></button>
+ </div>
+ <div class="section-head"><h2 id="listTitle">پیشنهادهای راه‌یار</h2><button id="resetSearch">پاک‌کردن جست‌وجو</button></div>
+ <div class="places" id="places">
+  <article class="place" data-category="کافه" data-name="کافه دنج"><div class="place-icon">☕</div><div class="place-info"><b>کافه دنج</b><small>کافه · نمونه نمایشی</small></div><button class="save" aria-label="افزودن به علاقه‌مندی‌ها" data-id="cafe">♡</button></article>
+  <article class="place" data-category="رستوران" data-name="رستوران سنتی"><div class="place-icon">🍲</div><div class="place-info"><b>رستوران سنتی</b><small>رستوران · نمونه نمایشی</small></div><button class="save" aria-label="افزودن به علاقه‌مندی‌ها" data-id="restaurant">♡</button></article>
+  <article class="place" data-category="جاذبه" data-name="موزه و بنای تاریخی"><div class="place-icon">🏛️</div><div class="place-info"><b>موزه و بنای تاریخی</b><small>جاذبه گردشگری · نمونه نمایشی</small></div><button class="save" aria-label="افزودن به علاقه‌مندی‌ها" data-id="museum">♡</button></article>
+ </div>
+ <div class="empty" id="empty">موردی با این مشخصات پیدا نشد.</div>
+ <div class="quote">«بسیار سفر باید تا پخته شود خامی»</div>
+</main>
+<nav class="bottom" aria-label="ناوبری اصلی">
+ <button class="navitem active" data-tab="home"><span class="navico">⌂</span>خانه</button>
+ <button class="navitem" data-tab="map"><span class="navico">⌖</span>نقشه</button>
+ <button class="navitem" data-tab="favorites"><span class="navico">♡</span>علاقه‌مندی‌ها</button>
+</nav>
+<div class="toast" id="toast" role="status"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let category='همه', query='', favorites=JSON.parse(localStorage.getItem('rahyar-favorites')||'[]'), onlyFavorites=false;
+const toast=msg=>{const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),2400)};
+function render(){let shown=0;$$('.place').forEach(p=>{const matchCat=category==='همه'||p.dataset.category===category;const matchQuery=(p.dataset.name+' '+p.dataset.category).includes(query);const matchFav=!onlyFavorites||favorites.includes(p.querySelector('.save').dataset.id);const visible=matchCat&&matchQuery&&matchFav;p.style.display=visible?'flex':'none';if(visible)shown++});$('#empty').style.display=shown?'none':'block';$$('.save').forEach(b=>{const yes=favorites.includes(b.dataset.id);b.classList.toggle('saved',yes);b.textContent=yes?'♥':'♡'});$('#listTitle').textContent=onlyFavorites?'علاقه‌مندی‌های من':query?'نتایج جست‌وجو':'پیشنهادهای راه‌یار'}
+$$('.cat').forEach(b=>b.addEventListener('click',()=>{category=b.dataset.category;onlyFavorites=false;$$('.cat').forEach(x=>x.classList.toggle('active',x===b));render()}));
+$('#clearFilter').onclick=()=>{$('#searchInput').value='';query='';category='همه';onlyFavorites=false;$$('.cat').forEach(x=>x.classList.toggle('active',x.dataset.category==='همه'));render()};
+$('#searchForm').addEventListener('submit',e=>{e.preventDefault();query=$('#searchInput').value.trim().toLowerCase();onlyFavorites=false;render();toast(query?'جست‌وجو در مکان‌های نمونه انجام شد.':'عبارت جست‌وجو را وارد کن.')});
+$('#resetSearch').onclick=()=>{$('#searchInput').value='';query='';render()};
+$$('.save').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.id;favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];localStorage.setItem('rahyar-favorites',JSON.stringify(favorites));render();toast(favorites.includes(id)?'به علاقه‌مندی‌ها اضافه شد.':'از علاقه‌مندی‌ها حذف شد.')}));
+$('#favoritesBtn').onclick=()=>{onlyFavorites=true;category='همه';$$('.cat').forEach(x=>x.classList.toggle('active',x.dataset.category==='همه'));render();document.querySelector('.section-head').scrollIntoView({behavior:'smooth'})};
+$('#nearbyBtn').onclick=()=>{if(!navigator.geolocation){toast('مرورگر از موقعیت‌یابی پشتیبانی نمی‌کند.');return}toast('در حال دریافت اجازه موقعیت مکانی...');navigator.geolocation.getCurrentPosition(pos=>toast('موقعیت دریافت شد. اتصال نقشه و مکان‌های واقعی در مرحله نقشه اضافه می‌شود.'),()=>toast('دسترسی موقعیت مکانی داده نشد یا در دسترس نیست.'),{enableHighAccuracy:true,timeout:10000})};
+$('#locationBtn').onclick=$('#nearbyBtn').onclick;
+$$('.navitem').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='home'){onlyFavorites=false;category='همه';render();window.scrollTo({top:0,behavior:'smooth'})}else if(b.dataset.tab==='favorites'){onlyFavorites=true;render();document.querySelector('.section-head').scrollIntoView({behavior:'smooth'})}else{toast('صفحه نقشه در مرحله بعد طراحی و تکمیل می‌شود.')}$$('.navitem').forEach(x=>x.classList.toggle('active',x===b))}));
+render();
+</script>
+</body></html>

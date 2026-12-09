@@ -47,6 +47,14 @@ private data class NearbyPlace(
 
 private data class RoadRoute(val points: List<GeoPoint>, val distanceMeters: Double, val durationSeconds: Double)
 
+private data class RouteHistoryItem(
+    val origin: GeoPoint,
+    val destination: GeoPoint,
+    val distanceMeters: Double,
+    val durationSeconds: Double,
+    val savedAt: Long
+)
+
 private data class PlaceCategory(
     val label: String,
     val filter: String,
@@ -80,6 +88,7 @@ fun RahYarMapScreen() {
     var nearbyPlaces by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
     var savedPlaces by remember { mutableStateOf(loadSavedPlaces(context)) }
     var recentPlaces by remember { mutableStateOf(loadRecentPlaces(context)) }
+    var routeHistory by remember { mutableStateOf(loadRouteHistory(context)) }
     var isLoadingNearby by remember { mutableStateOf(false) }
 
     val locationPermission = rememberLauncherForActivityResult(
@@ -227,8 +236,23 @@ fun RahYarMapScreen() {
                         status = "در حال محاسبه مسیر جاده‌ای…"
                         coroutineScope.launch {
                             try {
-                                roadRoute = withContext(Dispatchers.IO) { fetchRoadRoute(origin, destination) }
-                                status = "مسیر جاده‌ای محاسبه شد؛ این مسیر خودرو است، نه مترو یا اتوبوس."
+                                val calculated = withContext(Dispatchers.IO) { fetchRoadRoute(origin, destination) }
+                                roadRoute = calculated
+                                val historyItem = RouteHistoryItem(
+                                    GeoPoint(origin.latitude, origin.longitude),
+                                    GeoPoint(destination.latitude, destination.longitude),
+                                    calculated.distanceMeters,
+                                    calculated.durationSeconds,
+                                    System.currentTimeMillis()
+                                )
+                                routeHistory = (listOf(historyItem) + routeHistory.filterNot {
+                                    kotlin.math.abs(it.origin.latitude - historyItem.origin.latitude) < 0.00001 &&
+                                        kotlin.math.abs(it.origin.longitude - historyItem.origin.longitude) < 0.00001 &&
+                                        kotlin.math.abs(it.destination.latitude - historyItem.destination.latitude) < 0.00001 &&
+                                        kotlin.math.abs(it.destination.longitude - historyItem.destination.longitude) < 0.00001
+                                }).take(20)
+                                persistRouteHistory(context, routeHistory)
+                                status = "مسیر جاده‌ای محاسبه و در سوابق مسیرها ذخیره شد؛ این مسیر خودرو است، نه مترو یا اتوبوس."
                             } catch (_: Exception) {
                                 status = "سرویس محاسبه مسیر فعلاً پاسخ نداد؛ دوباره تلاش کن."
                             } finally {
@@ -247,6 +271,51 @@ fun RahYarMapScreen() {
                     Text("مسیر جاده‌ای آزمایشی", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text("فاصله: %.1f کیلومتر | زمان تخمینی: %d دقیقه".format(route.distanceMeters / 1000.0, (route.durationSeconds / 60.0).toInt()))
                     Text("برآورد OSRM؛ ترافیک لحظه‌ای و حمل‌ونقل عمومی را شامل نمی‌شود.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (routeHistory.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("سوابق مسیرهای محاسبه‌شده", style = MaterialTheme.typography.labelLarge)
+                    TextButton(onClick = {
+                        routeHistory = emptyList()
+                        persistRouteHistory(context, routeHistory)
+                        status = "سوابق مسیرها پاک شد."
+                    }) { Text("پاک‌کردن سوابق") }
+                }
+                Text(
+                    "این فهرست مسیرهای محاسبه‌شده را نشان می‌دهد، نه سفرهای واقعاً طی‌شده.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 14.dp)
+                )
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    routeHistory.forEach { item ->
+                        Card(
+                            modifier = Modifier.width(220.dp).clickable {
+                                originPoint = GeoPoint(item.origin.latitude, item.origin.longitude)
+                                selectedPoint = GeoPoint(item.destination.latitude, item.destination.longitude)
+                                roadRoute = null
+                                mapView?.controller?.animateTo(item.destination)
+                                status = "مبدأ و مقصد از سوابق بازیابی شدند؛ برای دریافت مسیر تازه، «محاسبه مسیر» را بزن."
+                            }
+                        ) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("مسیر ذخیره‌شده", style = MaterialTheme.typography.titleSmall)
+                                Text("مبدأ: %.4f, %.4f".format(item.origin.latitude, item.origin.longitude), style = MaterialTheme.typography.bodySmall)
+                                Text("مقصد: %.4f, %.4f".format(item.destination.latitude, item.destination.longitude), style = MaterialTheme.typography.bodySmall)
+                                Text("%.1f کیلومتر • حدود %d دقیقه".format(item.distanceMeters / 1000.0, (item.durationSeconds / 60.0).toInt()), style = MaterialTheme.typography.bodySmall)
+                                Text(java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.savedAt)), style = MaterialTheme.typography.labelSmall)
+                                Text("بازیابی مبدأ و مقصد ←", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -439,6 +508,51 @@ fun RahYarMapScreen() {
             }
         }
     }
+}
+
+
+private const val ROUTE_HISTORY_PREFS = "rahyar_route_history"
+private const val ROUTE_HISTORY_KEY = "items"
+
+private fun loadRouteHistory(context: android.content.Context): List<RouteHistoryItem> {
+    return try {
+        val raw = context.getSharedPreferences(ROUTE_HISTORY_PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(ROUTE_HISTORY_KEY, "[]") ?: "[]"
+        val array = JSONArray(raw)
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val olat = item.optDouble("olat", Double.NaN)
+                val olon = item.optDouble("olon", Double.NaN)
+                val dlat = item.optDouble("dlat", Double.NaN)
+                val dlon = item.optDouble("dlon", Double.NaN)
+                if (olat.isFinite() && olon.isFinite() && dlat.isFinite() && dlon.isFinite()) {
+                    add(RouteHistoryItem(
+                        GeoPoint(olat, olon), GeoPoint(dlat, dlon),
+                        item.optDouble("distance", 0.0), item.optDouble("duration", 0.0),
+                        item.optLong("savedAt", 0L)
+                    ))
+                }
+            }
+        }
+    } catch (_: Exception) { emptyList() }
+}
+
+private fun persistRouteHistory(context: android.content.Context, items: List<RouteHistoryItem>) {
+    val array = JSONArray()
+    items.take(20).forEach { item ->
+        array.put(JSONObject().apply {
+            put("olat", item.origin.latitude)
+            put("olon", item.origin.longitude)
+            put("dlat", item.destination.latitude)
+            put("dlon", item.destination.longitude)
+            put("distance", item.distanceMeters)
+            put("duration", item.durationSeconds)
+            put("savedAt", item.savedAt)
+        })
+    }
+    context.getSharedPreferences(ROUTE_HISTORY_PREFS, android.content.Context.MODE_PRIVATE)
+        .edit().putString(ROUTE_HISTORY_KEY, array.toString()).apply()
 }
 
 private const val SAVED_PLACES_PREFS = "rahyar_saved_places"

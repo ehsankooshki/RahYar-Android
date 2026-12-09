@@ -1,11 +1,20 @@
 package ir.rahyar.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.location.Geocoder
+import android.location.LocationManager
+import android.location.LocationListener
+import android.location.Location
+import android.os.Looper
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -54,6 +63,7 @@ fun RahYarMapScreen() {
     val coroutineScope = rememberCoroutineScope()
     var selectedPoint by remember { mutableStateOf<GeoPoint?>(null) }
     var originPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    var currentPoint by remember { mutableStateOf<GeoPoint?>(null) }
     var roadRoute by remember { mutableStateOf<RoadRoute?>(null) }
     var isRouting by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
@@ -64,6 +74,21 @@ fun RahYarMapScreen() {
     var selectedCategory by remember { mutableStateOf(nearbyCategories.first()) }
     var nearbyPlaces by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
     var isLoadingNearby by remember { mutableStateOf(false) }
+
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+            requestCurrentLocation(context) { point ->
+                if (point != null) {
+                    currentPoint = point
+                    originPoint = point
+                    mapView?.controller?.animateTo(point)
+                    status = "موقعیت فعلی دستگاه دریافت و به‌عنوان مبدأ ثبت شد."
+                } else status = "موقعیت فعلی دریافت نشد؛ GPS یا خدمات مکان‌یابی را بررسی کن."
+            }
+        } else status = "برای دریافت موقعیت، باید اجازه مکان را بدهی."
+    }
 
     LaunchedEffect(submittedSearch) {
         val query = submittedSearch.trim()
@@ -151,6 +176,23 @@ fun RahYarMapScreen() {
                 Text("پاک‌کردن")
             }
         }
+        Button(
+            onClick = {
+                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (fine || coarse) {
+                    requestCurrentLocation(context) { point ->
+                        if (point != null) {
+                            currentPoint = point
+                            originPoint = point
+                            mapView?.controller?.animateTo(point)
+                            status = "موقعیت فعلی دستگاه دریافت و به‌عنوان مبدأ ثبت شد."
+                        } else status = "موقعیت فعلی دریافت نشد؛ GPS یا خدمات مکان‌یابی را بررسی کن."
+                    }
+                } else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("◎ دریافت موقعیت فعلی من و ثبت مبدأ") }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = {
@@ -230,10 +272,10 @@ fun RahYarMapScreen() {
                         outlinePaint.strokeWidth = 8f
                     })
                 }
-                originPoint?.let { point ->
+                currentPoint?.let { point ->
                     map.overlays.add(Marker(map).apply {
                         position = point
-                        title = "مبدأ مسیر"
+                        title = "موقعیت فعلی من"
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     })
                 }
@@ -351,4 +393,33 @@ private fun fetchRoadRoute(origin: GeoPoint, destination: GeoPoint): RoadRoute {
     } finally {
         connection.disconnect()
     }
+}
+
+@Suppress("MissingPermission")
+private fun requestCurrentLocation(context: android.content.Context, onResult: (GeoPoint?) -> Unit) {
+    val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager
+    val provider = when {
+        manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+        manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+        else -> null
+    }
+    if (provider == null) { onResult(null); return }
+    try {
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                manager.removeUpdates(this)
+                onResult(GeoPoint(location.latitude, location.longitude))
+            }
+            @Deprecated("Deprecated in Android")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+        }
+        manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+        manager.getLastKnownLocation(provider)?.let { cached ->
+            manager.removeUpdates(listener)
+            onResult(GeoPoint(cached.latitude, cached.longitude))
+        }
+    } catch (_: SecurityException) { onResult(null) }
+      catch (_: Exception) { onResult(null) }
 }

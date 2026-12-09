@@ -377,6 +377,7 @@ fun RahYarMapScreen(initialSearch: String = "", initialCategory: String = "هم�
                             modifier = Modifier.width(220.dp).clickable {
                                 originPoint = GeoPoint(item.origin.latitude, item.origin.longitude)
                                 selectedPoint = GeoPoint(item.destination.latitude, item.destination.longitude)
+                                selectedPointName = "مقصد از سوابق مسیر"
                                 roadRoute = null
                                 mapView?.controller?.animateTo(item.destination)
                                 status = "مبدأ و مقصد از سوابق بازیابی شدند؛ برای دریافت مسیر تازه، «محاسبه مسیر» را بزن."

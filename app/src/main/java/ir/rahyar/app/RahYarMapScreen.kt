@@ -280,7 +280,7 @@ private fun fetchNearbyPlaces(latitude: Double, longitude: Double, category: Pla
             """["public_transport"~"station|stop_position"]"""
         )
     } else listOf(category.filter)
-    val selectors = filters.joinToString("\\n") { "nwr(around:1200,$latitude,$longitude)$it;" }
+    val selectors = filters.joinToString("\n") { "nwr(around:1200,$latitude,$longitude)$it;" }
     val query = """
         [out:json][timeout:20];
         (

@@ -71,6 +71,8 @@ fun MetroGuideScreen(padding: PaddingValues) {
     var end by remember { mutableStateOf("میدان انقلاب") }
     var result by remember { mutableStateOf<List<MetroNode>?>(null) }
     var searched by remember { mutableStateOf(false) }
+    var guiding by remember { mutableStateOf(false) }
+    var currentStepIndex by remember { mutableIntStateOf(0) }
     var speechReady by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val speech = remember(context) {
@@ -86,10 +88,10 @@ fun MetroGuideScreen(padding: PaddingValues) {
     ) {
         Text("راهنمای مترو تهران", color = Color(0xFF102A43), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text("مبدأ و مقصد را انتخاب کن تا مسیر و ایستگاه‌های تعویض خط نمایش داده شود.", color = Color(0xFF6B8192), fontSize = 12.sp, lineHeight = 20.sp)
-        MetroStationPicker("ایستگاه مبدأ", start, { start = it; searched = false })
-        MetroStationPicker("ایستگاه مقصد", end, { end = it; searched = false })
+        MetroStationPicker("ایستگاه مبدأ", start, { start = it; searched = false; guiding = false; currentStepIndex = 0 })
+        MetroStationPicker("ایستگاه مقصد", end, { end = it; searched = false; guiding = false; currentStepIndex = 0 })
         Button(
-            onClick = { result = findMetroRoute(start, end); searched = true },
+            onClick = { result = findMetroRoute(start, end); searched = true; guiding = false; currentStepIndex = 0 },
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(15.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A6A1))
@@ -130,6 +132,62 @@ fun MetroGuideScreen(padding: PaddingValues) {
                                 enabled = speechReady,
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text(if (speechReady) "پخش راهنمای صوتی مسیر" else "در حال آماده‌سازی صدای فارسی…") }
+                            if (route.isNotEmpty()) {
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF7F6)),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("راهنمای مرحله‌ای سفر", color = Color(0xFF102A43), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            if (!guiding) "با شروع راهنما، ایستگاه بعدی اعلام می‌شود. پس از رسیدن به هر ایستگاه، دکمه مرحله بعد را بزن."
+                                            else if (currentStepIndex < route.size) "ایستگاه بعدی: ${route[currentStepIndex].name}  •  خط ${route[currentStepIndex].line}"
+                                            else "به ایستگاه مقصد $end رسیدی.",
+                                            color = Color(0xFF315B64), fontSize = 13.sp, lineHeight = 21.sp
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(
+                                                onClick = {
+                                                    guiding = true
+                                                    currentStepIndex = 0
+                                                    if (speechReady) {
+                                                        speech.language = Locale("fa", "IR")
+                                                        speech.speak("راهنمای سفر شروع شد. ایستگاه بعدی ${route[0].name}، خط ${route[0].line}", TextToSpeech.QUEUE_FLUSH, null, "rahyar-step-start")
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                enabled = speechReady && !guiding,
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A6A1))
+                                            ) { Text("شروع راهنما") }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (guiding && currentStepIndex < route.size) {
+                                                        currentStepIndex += 1
+                                                        if (speechReady) {
+                                                            speech.language = Locale("fa", "IR")
+                                                            val announcement = if (currentStepIndex < route.size) {
+                                                                val next = route[currentStepIndex]
+                                                                val previous = route[currentStepIndex - 1]
+                                                                if (next.line != previous.line) "اینجا خط را عوض کن. سوار خط ${next.line} شو. ایستگاه بعدی ${next.name} است."
+                                                                else "ایستگاه بعدی ${next.name} است."
+                                                            } else "به مقصد، ایستگاه $end رسیدی."
+                                                            speech.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "rahyar-step-next")
+                                                        }
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                enabled = guiding && currentStepIndex < route.size
+                                            ) { Text("رسیدم؛ ایستگاه بعد") }
+                                        }
+                                        if (guiding) {
+                                            TextButton(onClick = { guiding = false; speech.stop() }, modifier = Modifier.align(Alignment.End)) {
+                                                Text("توقف راهنما")
+                                            }
+                                        }
+                                        Text("این نسخه با تأیید دستی رسیدن به ایستگاه بعدی کار می‌کند و هنوز موقعیت قطار یا گوشی را خودکار ردیابی نمی‌کند.", color = Color(0xFF6B8192), fontSize = 10.sp, lineHeight = 17.sp)
+                                    }
+                                }
+                            }
                             HorizontalDivider()
                             route.forEachIndexed { index, step ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

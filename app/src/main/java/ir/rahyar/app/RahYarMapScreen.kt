@@ -20,6 +20,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -29,6 +30,8 @@ private data class NearbyPlace(
     val category: String,
     val point: GeoPoint
 )
+
+private data class RoadRoute(val points: List<GeoPoint>, val distanceMeters: Double, val durationSeconds: Double)
 
 private data class PlaceCategory(
     val label: String,
@@ -50,6 +53,9 @@ fun RahYarMapScreen() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var selectedPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    var originPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    var roadRoute by remember { mutableStateOf<RoadRoute?>(null) }
+    var isRouting by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var submittedSearch by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("نام مکان را جست‌وجو کن یا روی نقشه لمس طولانی انجام بده.") }
@@ -71,6 +77,7 @@ fun RahYarMapScreen() {
             val address = result?.firstOrNull()
             if (address != null && address.hasLatitude() && address.hasLongitude()) {
                 selectedPoint = GeoPoint(address.latitude, address.longitude)
+                roadRoute = null
                 status = "مکان پیدا شد: ${address.getAddressLine(0) ?: query}"
             } else {
                 status = "مکانی با این نام پیدا نشد. نام دقیق‌تر یا نزدیک‌ترین نشانی را امتحان کن."
@@ -144,6 +151,50 @@ fun RahYarMapScreen() {
                 Text("پاک‌کردن")
             }
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val center = mapView?.mapCenter as? GeoPoint
+                    if (center != null) {
+                        originPoint = GeoPoint(center.latitude, center.longitude)
+                        roadRoute = null
+                        status = "مبدأ مسیر از مرکز فعلی نقشه ثبت شد."
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("ثبت مرکز نقشه به‌عنوان مبدأ") }
+            Button(
+                onClick = {
+                    val origin = originPoint
+                    val destination = selectedPoint
+                    if (origin != null && destination != null && !isRouting) {
+                        isRouting = true
+                        status = "در حال محاسبه مسیر جاده‌ای…"
+                        coroutineScope.launch {
+                            try {
+                                roadRoute = withContext(Dispatchers.IO) { fetchRoadRoute(origin, destination) }
+                                status = "مسیر جاده‌ای محاسبه شد؛ این مسیر خودرو است، نه مترو یا اتوبوس."
+                            } catch (_: Exception) {
+                                status = "سرویس محاسبه مسیر فعلاً پاسخ نداد؛ دوباره تلاش کن."
+                            } finally {
+                                isRouting = false
+                            }
+                        }
+                    }
+                },
+                enabled = !isRouting && originPoint != null && selectedPoint != null,
+                modifier = Modifier.weight(1f)
+            ) { Text(if (isRouting) "در حال محاسبه…" else "محاسبه مسیر") }
+        }
+        roadRoute?.let { route ->
+            Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Text("مسیر جاده‌ای آزمایشی", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text("فاصله: %.1f کیلومتر | زمان تخمینی: %d دقیقه".format(route.distanceMeters / 1000.0, (route.durationSeconds / 60.0).toInt()))
+                    Text("برآورد OSRM؛ ترافیک لحظه‌ای و حمل‌ونقل عمومی را شامل نمی‌شود.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         Text(status, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         AndroidView(
@@ -160,6 +211,7 @@ fun RahYarMapScreen() {
                         override fun longPressHelper(p: GeoPoint?): Boolean {
                             if (p != null) {
                                 selectedPoint = p
+                                roadRoute = null
                                 status = "نقطه مقصد روی نقشه انتخاب شد."
                             }
                             return true
@@ -171,7 +223,20 @@ fun RahYarMapScreen() {
                 }
             },
             update = { map ->
-                map.overlays.removeAll { it is Marker }
+                map.overlays.removeAll { it is Marker || it is Polyline }
+                roadRoute?.let { route ->
+                    map.overlays.add(Polyline(map).apply {
+                        setPoints(route.points)
+                        outlinePaint.strokeWidth = 8f
+                    })
+                }
+                originPoint?.let { point ->
+                    map.overlays.add(Marker(map).apply {
+                        position = point
+                        title = "مبدأ مسیر"
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    })
+                }
                 selectedPoint?.let { point ->
                     map.overlays.add(Marker(map).apply {
                         position = point
@@ -255,6 +320,34 @@ private fun fetchNearbyPlaces(latitude: Double, longitude: Double, category: Pla
             results.add(NearbyPlace(name, kind, GeoPoint(lat, lon)))
         }
         return results.distinctBy { "${it.name}:${it.point.latitude}:${it.point.longitude}" }.take(60)
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun fetchRoadRoute(origin: GeoPoint, destination: GeoPoint): RoadRoute {
+    val url = "https://router.project-osrm.org/route/v1/driving/" +
+        "${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}?overview=full&geometries=geojson"
+    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 12000
+        readTimeout = 25000
+        setRequestProperty("User-Agent", "RahYar-Android/0.1")
+    }
+    try {
+        if (connection.responseCode !in 200..299) throw IllegalStateException("OSRM HTTP ${connection.responseCode}")
+        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        if (json.optString("code") != "Ok") throw IllegalStateException("OSRM route unavailable")
+        val route = json.optJSONArray("routes")?.optJSONObject(0) ?: throw IllegalStateException("No route returned")
+        val coordinates = route.optJSONObject("geometry")?.optJSONArray("coordinates") ?: throw IllegalStateException("No route geometry")
+        val points = buildList {
+            for (index in 0 until coordinates.length()) {
+                val pair = coordinates.optJSONArray(index) ?: continue
+                if (pair.length() >= 2) add(GeoPoint(pair.optDouble(1), pair.optDouble(0)))
+            }
+        }
+        if (points.isEmpty()) throw IllegalStateException("Empty route geometry")
+        return RoadRoute(points, route.optDouble("distance"), route.optDouble("duration"))
     } finally {
         connection.disconnect()
     }

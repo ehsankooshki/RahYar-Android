@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
@@ -47,6 +48,7 @@ private val nearbyCategories = listOf(
 @Composable
 fun RahYarMapScreen() {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var selectedPoint by remember { mutableStateOf<GeoPoint?>(null) }
     var searchText by remember { mutableStateOf("") }
     var submittedSearch by remember { mutableStateOf("") }
@@ -83,14 +85,6 @@ fun RahYarMapScreen() {
         if (point != null && mapReady) mapView?.controller?.animateTo(point)
     }
 
-    fun loadNearby() {
-        val center = mapView?.mapCenter as? GeoPoint
-        if (center == null || isLoadingNearby) return
-        isLoadingNearby = true
-        status = "در حال دریافت مکان‌های اطراف از داده‌های OpenStreetMap…"
-        // One request per explicit user action; the app does not poll or track in the background.
-        kotlinx.coroutines.GlobalScope // no-op marker removed by compiler
-    }
 
     Column(Modifier.fillMaxSize()) {
         Text("نقشه راه‌یار", style = MaterialTheme.typography.titleLarge,
@@ -128,7 +122,7 @@ fun RahYarMapScreen() {
                     if (center == null || isLoadingNearby) return@Button
                     isLoadingNearby = true
                     status = "در حال دریافت مکان‌های اطراف…"
-                    kotlinx.coroutines.MainScope().launch {
+                    coroutineScope.launch {
                         try {
                             val places = withContext(Dispatchers.IO) {
                                 fetchNearbyPlaces(center.latitude, center.longitude, selectedCategory)

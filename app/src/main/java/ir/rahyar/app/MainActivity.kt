@@ -66,8 +66,8 @@ private fun RahYarApp() {
                     tonalElevation = 8.dp,
                     windowInsets = NavigationBarDefaults.windowInsets
                 ) {
-                    val labels = listOf("خانه", "نقشه", "علاقه‌مندی", "رزروها", "حساب من")
-                    val icons = listOf("⌂", "⌖", "♡", "▣", "●")
+                    val labels = listOf("خانه", "نقشه", "مترو", "علاقه‌مندی", "رزروها", "حساب من")
+                    val icons = listOf("⌂", "⌖", "🚇", "♡", "▣", "●")
                     labels.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index,
@@ -106,8 +106,9 @@ private fun RahYarApp() {
                     onFindRoute = { if (destination.isNotBlank()) tab = 1 else tab = 1 }
                 )
                 1 -> RahYarMapScreen(initialSearch = destination)
-                2 -> SavedPlacesPage(padding, onOpenPlace = { name -> destination = name; tab = 1 })
-                3 -> SimplePage(padding, "رزروهای من", "رزرو میز، بلیت جاذبه‌ها و رویدادها پس از اتصال امن به ارائه‌دهندگان نمایش داده می‌شود.", "▣")
+                2 -> MetroGuideScreen(padding)
+                3 -> SavedPlacesPage(padding, onOpenPlace = { name -> destination = name; tab = 1 })
+                4 -> SimplePage(padding, "رزروهای من", "رزرو میز، بلیت جاذبه‌ها و رویدادها پس از اتصال امن به ارائه‌دهندگان نمایش داده می‌شود.", "▣")
                 else -> SimplePage(padding, "حساب کاربری", "مدیریت حریم خصوصی، اعلان‌ها، دسترسی مکان و تنظیمات برنامه.", "●")
             }
         }

@@ -50,6 +50,7 @@ private fun RahYarApp() {
     var destination by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf("همسفر") }
     var tab by remember { mutableIntStateOf(0) }
+    var mapCategory by remember { mutableStateOf("همه") }
     var saved by remember { mutableStateOf(listOf<String>()) }
 
     MaterialTheme(
@@ -103,9 +104,12 @@ private fun RahYarApp() {
                     onDestinationChange = { destination = it },
                     mode = mode,
                     onModeChange = { mode = it },
-                    onFindRoute = { if (destination.isNotBlank()) tab = 1 else tab = 1 }
+                    onFindRoute = { mapCategory = "همه"; tab = 1 },
+                    onDiscoverNearby = { mapCategory = "همه"; tab = 1 },
+                    onOpenAttractions = { mapCategory = "موزه و جاذبه"; tab = 1 },
+                    onOpenMetro = { tab = 2 }
                 )
-                1 -> RahYarMapScreen(initialSearch = destination)
+                1 -> RahYarMapScreen(initialSearch = destination, initialCategory = mapCategory)
                 2 -> MetroGuideScreen(padding)
                 3 -> SavedPlacesPage(padding, onOpenPlace = { name -> destination = name; tab = 1 })
                 4 -> SimplePage(padding, "رزروهای من", "رزرو میز، بلیت جاذبه‌ها و رویدادها پس از اتصال امن به ارائه‌دهندگان نمایش داده می‌شود.", "▣")
@@ -122,7 +126,10 @@ private fun HomeDashboard(
     onDestinationChange: (String) -> Unit,
     mode: String,
     onModeChange: (String) -> Unit,
-    onFindRoute: () -> Unit
+    onFindRoute: () -> Unit,
+    onDiscoverNearby: () -> Unit,
+    onOpenAttractions: () -> Unit,
+    onOpenMetro: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
@@ -220,8 +227,8 @@ private fun HomeDashboard(
         Text("دسترسی سریع", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickTile("نقشه زنده", "⌖", "جست‌وجو و مسیر", Modifier.weight(1f), onFindRoute)
-            QuickTile("کشف اطراف", "✧", "مکان‌های نزدیک", Modifier.weight(1f), onFindRoute)
-            QuickTile("راهنمای سفر", "✦", "دیدنی‌های شهر", Modifier.weight(1f), onFindRoute)
+            QuickTile("کشف اطراف", "✧", "مکان‌های نزدیک", Modifier.weight(1f), onDiscoverNearby)
+            QuickTile("راهنمای سفر", "✦", "دیدنی‌های شهر", Modifier.weight(1f), onOpenAttractions)
         }
 
         Text("روش‌های جابه‌جایی", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -233,7 +240,7 @@ private fun HomeDashboard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { (icon, title) ->
                     Surface(
-                        Modifier.weight(1f),
+                        Modifier.weight(1f).then(if (title == "مترو") Modifier.clickable(onClick = onOpenMetro) else Modifier),
                         color = Color.White,
                         shape = RoundedCornerShape(17.dp),
                         shadowElevation = 1.dp
@@ -241,6 +248,7 @@ private fun HomeDashboard(
                         Column(Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(icon, fontSize = 27.sp)
                             Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            if (title != "مترو") Text("به‌زودی", color = Muted, fontSize = 9.sp)
                         }
                     }
                 }

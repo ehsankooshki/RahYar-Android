@@ -32,7 +32,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
-private data class NearbyMetroStation(val name: String, val distanceMeters: Int, val accuracyMeters: Int)
+private data class NearbyMetroStation(val name: String, val latitude: Double, val longitude: Double, val distanceMeters: Int, val accuracyMeters: Int)
 
 @Composable
 fun MetroNearbyStationFinder() {
@@ -42,8 +42,43 @@ fun MetroNearbyStationFinder() {
     var station by remember { mutableStateOf<NearbyMetroStation?>(null) }
     var loading by remember { mutableStateOf(false) }
     var speechReady by remember { mutableStateOf(false) }
+    var alertEnabled by remember { mutableStateOf(false) }
+    var alertStatus by remember { mutableStateOf("هشدار نزدیک‌شدن خاموش است.") }
     val speech = remember(context) { TextToSpeech(context) { result -> speechReady = result == TextToSpeech.SUCCESS } }
     DisposableEffect(speech) { onDispose { speech.stop(); speech.shutdown() } }
+    DisposableEffect(alertEnabled, station?.name) {
+        val target = station
+        if (!alertEnabled || target == null) {
+            onDispose { }
+        } else {
+            val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!fine && !coarse) {
+                alertEnabled = false
+                alertStatus = "برای هشدار نزدیک‌شدن، اجازه موقعیت مکانی لازم است."
+                onDispose { }
+            } else {
+                val listener = LocationListener { location ->
+                    val distance = haversineMeters(location.latitude, location.longitude, target.latitude, target.longitude).roundToInt()
+                    if (location.accuracy <= 100f && distance <= 300) {
+                        alertEnabled = false
+                        alertStatus = "به محدوده ۳۰۰ متری ایستگاه ${target.name} رسیدی."
+                        if (speechReady) {
+                            speech.language = Locale("fa", "IR")
+                            speech.speak("به ایستگاه ${target.name} نزدیک می‌شوی. حدود ${distance} متر فاصله باقی مانده است.", TextToSpeech.QUEUE_FLUSH, null, "rahyar-approach-alert")
+                        }
+                    } else {
+                        alertStatus = "هشدار فعال است؛ فاصله فعلی حدود ${distance} متر است."
+                    }
+                }
+                val providers = manager.getProviders(true).filter { it == LocationManager.GPS_PROVIDER || it == LocationManager.NETWORK_PROVIDER }
+                providers.forEach { provider -> runCatching { manager.requestLocationUpdates(provider, 5_000L, 10f, listener, Looper.getMainLooper()) } }
+                if (providers.isEmpty()) { alertEnabled = false; alertStatus = "برای هشدار، موقعیت‌یاب گوشی را روشن کن." }
+                onDispose { runCatching { manager.removeUpdates(listener) } }
+            }
+        }
+    }
 
     fun searchNearby(location: Location) {
         loading = true
@@ -118,6 +153,18 @@ fun MetroNearbyStationFinder() {
                 Text("دقت موقعیت گوشی: حدود ${found.accuracyMeters} متر", color = Color(0xFF6B8192), fontSize = 11.sp)
                 OutlinedButton(
                     onClick = {
+                        alertEnabled = !alertEnabled
+                        alertStatus = if (alertEnabled) "هشدار نزدیک‌شدن به ${found.name} فعال شد؛ برنامه فقط هنگام بازبودن این صفحه موقعیت را بررسی می‌کند." else "هشدار نزدیک‌شدن خاموش شد."
+                    },
+                    enabled = speechReady && !alertEnabled,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("فعال‌سازی هشدار نزدیک‌شدن (۳۰۰ متر)") }
+                if (alertEnabled || alertStatus != "هشدار نزدیک‌شدن خاموش است.") {
+                    Text(alertStatus, color = Color(0xFFB7791F), fontSize = 11.sp, lineHeight = 17.sp)
+                    if (alertEnabled) TextButton(onClick = { alertEnabled = false; alertStatus = "هشدار نزدیک‌شدن خاموش شد." }) { Text("خاموش‌کردن هشدار") }
+                }
+                OutlinedButton(
+                    onClick = {
                         speech.language = Locale("fa", "IR")
                         val distanceText = if (found.distanceMeters < 1000) "${found.distanceMeters} متر" else "حدود %.1f کیلومتر".format(Locale.US, found.distanceMeters / 1000.0)
                         speech.speak("نزدیک‌ترین ایستگاه مترو، ${found.name} است. فاصله مستقیم، $distanceText.", TextToSpeech.QUEUE_FLUSH, null, "rahyar-nearest-station")
@@ -170,7 +217,7 @@ private fun findNearestMetroStation(latitude: Double, longitude: Double, accurac
             val lat = if (element.has("lat")) element.optDouble("lat") else element.optJSONObject("center")?.optDouble("lat") ?: continue
             val lon = if (element.has("lon")) element.optDouble("lon") else element.optJSONObject("center")?.optDouble("lon") ?: continue
             val distance = haversineMeters(latitude, longitude, lat, lon).roundToInt()
-            if (nearest == null || distance < nearest.distanceMeters) nearest = NearbyMetroStation(name, distance, accuracyMeters)
+            if (nearest == null || distance < nearest.distanceMeters) nearest = NearbyMetroStation(name, lat, lon, distance, accuracyMeters)
         }
         return nearest
     } finally {

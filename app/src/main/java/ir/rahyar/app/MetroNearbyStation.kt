@@ -42,9 +42,23 @@ fun MetroNearbyStationFinder() {
     var station by remember { mutableStateOf<NearbyMetroStation?>(null) }
     var loading by remember { mutableStateOf(false) }
     var speechReady by remember { mutableStateOf(false) }
+    var speechStatus by remember { mutableStateOf("در حال آماده‌سازی صدای فارسی…") }
     var alertEnabled by remember { mutableStateOf(false) }
     var alertStatus by remember { mutableStateOf("هشدار نزدیک‌شدن خاموش است.") }
-    val speech = remember(context) { TextToSpeech(context) { result -> speechReady = result == TextToSpeech.SUCCESS } }
+    val speechRef = remember { mutableStateOf<TextToSpeech?>(null) }
+    val speech = remember(context) {
+        TextToSpeech(context) { result ->
+            val languageResult = if (result == TextToSpeech.SUCCESS) {
+                speechRef.value?.setLanguage(Locale("fa", "IR")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            } else TextToSpeech.LANG_NOT_SUPPORTED
+            speechReady = result == TextToSpeech.SUCCESS &&
+                languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+            speechStatus = if (speechReady) "صدای فارسی آماده است."
+                else "صدای فارسی روی موتور گفتار این دستگاه در دسترس نیست."
+        }
+    }
+    speechRef.value = speech
     DisposableEffect(speech) { onDispose { speech.stop(); speech.shutdown() } }
     DisposableEffect(alertEnabled, station?.name) {
         val target = station
@@ -146,6 +160,7 @@ fun MetroNearbyStationFinder() {
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("ایستگاه متروی نزدیک من", color = Color(0xFF102A43), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(speechStatus, color = Color(0xFF6B8192), fontSize = 10.sp)
             Text(status, color = Color(0xFF6B8192), fontSize = 12.sp, lineHeight = 19.sp)
             station?.let { found ->
                 Text(found.name, color = Color(0xFF16A6A1), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)

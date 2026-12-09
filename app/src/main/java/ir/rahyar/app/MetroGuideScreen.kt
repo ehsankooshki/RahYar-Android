@@ -46,7 +46,9 @@ private val metroGraph: Map<String, List<MetroNode>> by lazy {
 private fun findMetroRoute(start: String, end: String): List<MetroNode>? {
     if (start == end) return emptyList()
     val queue = ArrayDeque<List<MetroNode>>()
-    queue.add(listOf(MetroNode(start, 0)))
+    val startNodes = metroGraph[start].orEmpty().filter { it.name == start }
+    if (startNodes.isEmpty()) return null
+    startNodes.forEach { queue.add(listOf(it)) }
     val visited = mutableSetOf<String>()
     while (queue.isNotEmpty()) {
         val path = queue.removeFirst()
@@ -55,7 +57,7 @@ private fun findMetroRoute(start: String, end: String): List<MetroNode>? {
         val key = "${last.name}:${last.line}"
         if (!visited.add(key)) continue
         metroGraph[last.name].orEmpty().forEach { next ->
-            if (next.name == start || path.none { it.name == next.name && it.line == next.line }) {
+            if (path.none { it.name == next.name && it.line == next.line }) {
                 queue.add(path + next)
             }
         }

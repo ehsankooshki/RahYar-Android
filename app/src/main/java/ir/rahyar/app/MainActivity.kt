@@ -70,8 +70,8 @@ private fun RahYarApp() {
                     tonalElevation = 8.dp,
                     windowInsets = NavigationBarDefaults.windowInsets
                 ) {
-                    val labels = listOf("خانه", "نقشه", "مترو", "علاقه‌مندی")
-                    val icons = listOf("⌂", "⌖", "🚇", "♡")
+                    val labels = listOf("خانه", "نقشه", "علاقه‌مندی")
+                    val icons = listOf("⌂", "⌖", "♡")
                     labels.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index,
@@ -108,7 +108,6 @@ private fun RahYarApp() {
                     onFindRoute = { selectedSavedPlace = null; mapCategory = "همه"; tab = 1 },
                     onDiscoverNearby = { selectedSavedPlace = null; mapCategory = "همه"; discoverNearbyOnMap = true; tab = 1 },
                     onOpenAttractions = { selectedSavedPlace = null; mapCategory = "موزه و جاذبه"; tab = 1 },
-                    onOpenMetro = { tab = 2 }
                 )
                 1 -> RahYarMapScreen(
                     initialSearch = if (selectedSavedPlace == null) destination else "",
@@ -119,7 +118,6 @@ private fun RahYarApp() {
                     initialDiscoverNearby = discoverNearbyOnMap,
                     onDiscoverNearbyHandled = { discoverNearbyOnMap = false }
                 )
-                2 -> MetroGuideScreen(padding)
                 3 -> SavedPlacesPage(padding, onOpenPlace = { place ->
                     selectedSavedPlace = place
                     destination = ""
@@ -143,7 +141,6 @@ private fun HomeDashboard(
     onFindRoute: () -> Unit,
     onDiscoverNearby: () -> Unit,
     onOpenAttractions: () -> Unit,
-    onOpenMetro: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
@@ -233,22 +230,6 @@ private fun HomeDashboard(
             QuickTile("راهنمای سفر", "✦", "دیدنی‌های شهر", Modifier.weight(1f), onOpenAttractions)
         }
 
-        Text("مسیر‌یابی مترو", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Surface(
-            Modifier.fillMaxWidth().clickable(onClick = onOpenMetro),
-            color = Color.White,
-            shape = RoundedCornerShape(17.dp),
-            shadowElevation = 1.dp
-        ) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("🚇", fontSize = 30.sp)
-                Column(Modifier.weight(1f)) {
-                    Text("راهنمای مترو تهران", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("محاسبه مسیر، تعویض خط و راهنمای صوتی", color = Muted, fontSize = 11.sp)
-                }
-                Text("←", color = Teal, fontSize = 22.sp)
-            }
-        }
 
         Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("«بسیار سفر باید تا پخته شود خامی»", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import org.json.JSONArray
 
 private val Navy = Color(0xFF102A43)
 private val NavyLight = Color(0xFF1E4965)
@@ -104,7 +106,7 @@ private fun RahYarApp() {
                     onFindRoute = { if (destination.isNotBlank()) tab = 1 else tab = 1 }
                 )
                 1 -> RahYarMapScreen(initialSearch = destination)
-                2 -> SimplePage(padding, "علاقه‌مندی‌ها", "مکان‌ها و مسیرهایی که ذخیره می‌کنی، اینجا در دسترس خواهند بود.", "♡")
+                2 -> SavedPlacesPage(padding, onOpenPlace = { name -> destination = name; tab = 1 })
                 3 -> SimplePage(padding, "رزروهای من", "رزرو میز، بلیت جاذبه‌ها و رویدادها پس از اتصال امن به ارائه‌دهندگان نمایش داده می‌شود.", "▣")
                 else -> SimplePage(padding, "حساب کاربری", "مدیریت حریم خصوصی، اعلان‌ها، دسترسی مکان و تنظیمات برنامه.", "●")
             }
@@ -285,4 +287,57 @@ private fun SimplePage(padding: PaddingValues, title: String, description: Strin
             Text("این بخش در نسخه‌های بعدی با اتصال به سرویس‌های واقعی تکمیل می‌شود.", Modifier.padding(17.dp), color = Muted, fontSize = 12.sp, lineHeight = 20.sp)
         }
     }
+}
+
+
+@Composable
+private fun SavedPlacesPage(padding: PaddingValues, onOpenPlace: (String) -> Unit) {
+    val context = LocalContext.current
+    var places by remember { mutableStateOf(readSavedPlaceNames(context)) }
+    Column(
+        Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("علاقه‌مندی‌های من", color = Navy, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text("مکان‌هایی که از نقشه ذخیره کرده‌ای، اینجا می‌بینی.", color = Muted, fontSize = 12.sp)
+        if (places.isEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("♡", color = Teal, fontSize = 38.sp)
+                    Text("هنوز مکانی ذخیره نکرده‌ای", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("به نقشه برو، یک مکان را جست‌وجو کن و دکمه ذخیره را بزن.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
+            }
+        } else {
+            places.forEach { name ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Teal.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
+                            Text("⌖", color = Teal, fontSize = 23.sp)
+                        }
+                        Text(name, Modifier.weight(1f), color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        TextButton(onClick = { onOpenPlace(name) }) { Text("نمایش روی نقشه") }
+                    }
+                }
+            }
+            OutlinedButton(onClick = { places = readSavedPlaceNames(context) }, modifier = Modifier.fillMaxWidth()) {
+                Text("به‌روزرسانی فهرست")
+            }
+        }
+    }
+}
+
+private fun readSavedPlaceNames(context: android.content.Context): List<String> {
+    return try {
+        val raw = context.getSharedPreferences("rahyar_saved_places", android.content.Context.MODE_PRIVATE)
+            .getString("items", "[]") ?: "[]"
+        val array = JSONArray(raw)
+        buildList {
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val name = item.optString("name").trim()
+                if (name.isNotBlank()) add(name)
+            }
+        }.distinct()
+    } catch (_: Exception) { emptyList() }
 }

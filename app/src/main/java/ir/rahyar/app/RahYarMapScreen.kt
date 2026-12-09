@@ -263,12 +263,15 @@ fun RahYarMapScreen(
                 onValueChange = { searchText = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("نام مکان یا نشانی") }
+                label = { Text("نام مکان یا نشانی", style = MaterialTheme.typography.bodySmall) },
+                shape = RoundedCornerShape(13.dp)
             )
             Button(
                 onClick = { submittedSearch = searchText.trim() },
-                modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
-            ) { Text("جست‌وجو") }
+                modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically).height(52.dp),
+                shape = RoundedCornerShape(13.dp),
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
+            ) { Text("جست‌وجو", style = MaterialTheme.typography.labelLarge) }
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -278,7 +281,9 @@ fun RahYarMapScreen(
                 FilterChip(
                     selected = selectedCategory == category,
                     onClick = { selectedCategory = category },
-                    label = { Text(category.label) }
+                    label = { Text(category.label, style = MaterialTheme.typography.labelSmall) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.height(38.dp)
                 )
             }
         }
@@ -305,10 +310,12 @@ fun RahYarMapScreen(
                     }
                 },
                 enabled = !isLoadingNearby,
-                modifier = Modifier.weight(1f)
-            ) { Text(if (isLoadingNearby) "در حال جست‌وجو…" else "جست‌وجوی اطراف نقشه") }
-            OutlinedButton(onClick = { nearbyPlaces = emptyList(); status = "نشانگرهای مکان‌های اطراف پاک شدند." }) {
-                Text("پاک‌کردن")
+                modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            ) { Text(if (isLoadingNearby) "در حال جست‌وجو…" else "جست‌وجوی اطراف نقشه", style = MaterialTheme.typography.labelMedium) }
+            OutlinedButton(onClick = { nearbyPlaces = emptyList(); status = "نشانگرهای مکان‌های اطراف پاک شدند." }, modifier = Modifier.height(44.dp), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                Text("پاک‌کردن", style = MaterialTheme.typography.labelMedium)
             }
         }
         Button(
@@ -326,8 +333,10 @@ fun RahYarMapScreen(
                     }
                 } else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("◎ دریافت موقعیت فعلی من و ثبت مبدأ") }
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(46.dp),
+            shape = RoundedCornerShape(13.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        ) { Text("◎  موقعیت فعلی من؛ ثبت به‌عنوان مبدأ", style = MaterialTheme.typography.labelLarge) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = {
@@ -338,8 +347,10 @@ fun RahYarMapScreen(
                         status = "مبدأ مسیر از مرکز فعلی نقشه ثبت شد."
                     }
                 },
-                modifier = Modifier.weight(1f)
-            ) { Text("ثبت مرکز نقشه به‌عنوان مبدأ") }
+                modifier = Modifier.weight(1f).height(46.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            ) { Text("ثبت مرکز نقشه به‌عنوان مبدأ", style = MaterialTheme.typography.labelMedium) }
             Button(
                 onClick = {
                     val origin = originPoint
@@ -375,8 +386,10 @@ fun RahYarMapScreen(
                     }
                 },
                 enabled = !isRouting && originPoint != null && selectedPoint != null,
-                modifier = Modifier.weight(1f)
-            ) { Text(if (isRouting) "در حال محاسبه…" else "محاسبه مسیر") }
+                modifier = Modifier.weight(1f).height(46.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            ) { Text(if (isRouting) "در حال محاسبه…" else "محاسبه مسیر", style = MaterialTheme.typography.labelLarge) }
         }
         roadRoute?.let { route ->
             Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
